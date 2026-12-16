@@ -1,0 +1,237 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function GET() {
+  try {
+    const products = await prisma.product.findMany({
+      include: {
+        category: true,
+        images: { orderBy: { order: "asc" } },
+        variants: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const formatted = products.map((p) => ({
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      categorySlug: p.category.slug,
+      categoryName: p.category.name,
+      shortDesc: p.shortDesc,
+      description: p.description,
+      material: p.material,
+      washCare: p.washCare,
+      badge: p.badge ?? undefined,
+      rating: p.rating,
+      reviewCount: p.reviewCount,
+      images: p.images.map((img) => img.url),
+      variants: p.variants,
+    }));
+
+    return NextResponse.json(formatted);
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const {
+      title,
+      categorySlug,
+      price,
+      shortDesc,
+      description,
+      material,
+      washCare,
+      badge,
+      images,
+      sizes,
+      stock,
+    } = body;
+
+    const category = await prisma.category.findUnique({
+      where: { slug: categorySlug },
+    });
+    if (!category) {
+      return NextResponse.json(
+        { error: "دسته‌بندی یافت نشد" },
+        { status: 400 }
+      );
+    }
+
+    const selectedSizes: string[] =
+      Array.isArray(sizes) && sizes.length > 0 ? sizes : ["M", "L"];
+
+    const imageList: string[] =
+      Array.isArray(images) && images.length > 0
+        ? images
+        : [category.image || "/images/logo.png"];
+
+    const slug = `narmi-${Date.now()}`;
+    const created = await prisma.product.create({
+      data: {
+        title,
+        slug,
+        shortDesc:
+          shortDesc?.trim() ||
+          "تولید شده از الیاف لطیف و باکیفیت مناسب استفاده روزمره و خواب در منزل.",
+        description:
+          description?.trim() ||
+          "طراحی راحت، آزاد و ضدحساسیت مخصوص نرمی‌شاپ با دوخت بادوام.",
+        material: material || "۱۰۰٪ نخ پنبه لطیف",
+        washCare: washCare || "شستشو با آب ۳۰ درجه، بدون سفیدکننده",
+        badge: badge || null,
+        categoryId: category.id,
+        images: {
+          create: imageList.map((url, idx) => ({
+            url,
+            order: idx,
+          })),
+        },
+        variants: {
+          create: selectedSizes.map((sz) => ({
+            colorName: "صورتی ملایم",
+            colorHex: "#FBDDE5",
+            size: sz,
+            price: Number(price),
+            stock: Number(stock) || 10,
+          })),
+        },
+      },
+      include: {
+        category: true,
+        images: true,
+        variants: true,
+      },
+    });
+
+    return NextResponse.json(created, { status: 201 });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+// متد جدید: ویرایش محصول در پنل ادمین
+export async function PUT(req: Request) {
+  try {
+    const body = await req.json();
+    const {
+      id,
+      title,
+      categorySlug,
+      price,
+      shortDesc,
+      description,
+      material,
+      washCare,
+      badge,
+      images,
+      sizes,
+      stock,
+    } = body;
+
+    if (!id) {
+      return NextResponse.json({ error: "شناسه محصول الزامی است" }, { status: 400 });
+    }
+
+    const category = await prisma.category.findUnique({
+      where: { slug: categorySlug },
+    });
+    if (!category) {
+      return NextResponse.json({ error: "دسته‌بندی یافت نشد" }, { status: 400 });
+    }
+
+    const selectedSizes: string[] =
+      Array.isArray(sizes) && sizes.length > 0 ? sizes : ["M", "L"];
+
+    const imageList: string[] =
+      Array.isArray(images) && images.length > 0
+        ? images
+        : [category.image || "/images/logo.png"];
+
+    // پاک کردن تصاویر و واریانت‌های قبلی و جایگزینی با مقادیر ویرایش شده
+    await prisma.productImage.deleteMany({ where: { productId: id } });
+
+    const oldVariants = await prisma.productVariant.findMany({
+      where: { productId: id },
+      select: { id: true },
+    });
+    const oldVariantIds = oldVariants.map((v) => v.id);
+    if (oldVariantIds.length > 0) {
+      await prisma.orderItem.deleteMany({
+        where: { variantId: { in: oldVariantIds } },
+      });
+    }
+    await prisma.productVariant.deleteMany({ where: { productId: id } });
+
+    const updated = await prisma.product.update({
+      where: { id },
+      data: {
+        title: title.trim(),
+        categoryId: category.id,
+        shortDesc: shortDesc?.trim() || "",
+        description: description?.trim() || "",
+        material: material || "۱۰۰٪ نخ پنبه لطیف",
+        washCare: washCare || "شستشو با آب ۳۰ درجه",
+        badge: badge || null,
+        images: {
+          create: imageList.map((url, idx) => ({
+            url,
+            order: idx,
+          })),
+        },
+        variants: {
+          create: selectedSizes.map((sz) => ({
+            colorName: "صورتی ملایم",
+            colorHex: "#FBDDE5",
+            size: sz,
+            price: Number(price),
+            stock: Number(stock) || 10,
+          })),
+        },
+      },
+      include: {
+        category: true,
+        images: true,
+        variants: true,
+      },
+    });
+
+    return NextResponse.json(updated);
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json(
+        { error: "شناسه محصول الزامی است" },
+        { status: 400 }
+      );
+    }
+
+    const variants = await prisma.productVariant.findMany({
+      where: { productId: id },
+      select: { id: true },
+    });
+    const variantIds = variants.map((v) => v.id);
+
+    if (variantIds.length > 0) {
+      await prisma.orderItem.deleteMany({
+        where: { variantId: { in: variantIds } },
+      });
+    }
+
+    await prisma.product.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+}

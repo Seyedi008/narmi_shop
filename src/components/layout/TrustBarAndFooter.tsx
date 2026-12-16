@@ -1,0 +1,198 @@
+import React from "react";
+import Link from "next/link";
+import {
+  Truck,
+  RefreshCw,
+  Headphones,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+} from "lucide-react";
+import { InstagramIcon } from "@/components/ui/SocialIcons";
+import { CATEGORIES, STORE_CONFIG } from "@/data/mockData";
+
+export function TrustBar() {
+  const items = [
+    {
+      icon: Truck,
+      title: "ارسال سریع به سراسر کشور",
+      desc: "پست پیشتاز و تیپاکس با کد رهگیری",
+    },
+    {
+      icon: RefreshCw,
+      title: "۴۸ ساعت ضمانت تعویض سایز",
+      desc: "تعویض آسان پس از تحویل سفارش",
+    },
+    {
+      icon: Headphones,
+      title: "پشتیبانی صمیمی و پاسخگو",
+      desc: "همراه شما در واتساپ و تلفن",
+    },
+  ];
+
+  return (
+    <section className="mx-auto w-[94%] max-w-[1440px] my-10">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
+        {items.map((item, idx) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={idx}
+              className="flex items-center gap-4 rounded-2xl bg-[#FFF1F3]/60 p-4"
+            >
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FBDDE5] text-[#7A3550]">
+                <Icon className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-[15px] font-bold text-[#7A3550]">
+                  {item.title}
+                </h3>
+                <p className="mt-0.5 text-[13px] text-[#75646B]">{item.desc}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="mt-16 border-t border-[#FBDDE5] bg-[#FFF9F9] pt-12 pb-8 text-[#5A4A50]">
+      <div className="mx-auto w-[94%] max-w-[1440px]">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
+          {/* ستون ۱: معرفی برند */}
+          <div className="space-y-4">
+            <Link href="/" className="inline-flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FBDDE5] to-[#EF7FA3] text-white">
+                <span
+                  style={{ fontFamily: "var(--font-quicksand)" }}
+                  className="text-xl font-bold"
+                >
+                  N
+                </span>
+              </div>
+              <span
+                style={{ fontFamily: "var(--font-quicksand)" }}
+                className="text-xl font-bold text-[#EF7FA3]"
+              >
+                Narmi Shop
+              </span>
+            </Link>
+            <p className="text-sm leading-7 text-[#5A4A50]">
+              نرمی و راحتی واقعی در خانه؛ مجموعه‌ای از لطیف‌ترین لباس‌های راحتی و
+              خواب دخترانه و زنانه با پارچه‌های پنبه‌ای و ضدحساسیت.
+            </p>
+            <div className="flex items-center gap-3 pt-1">
+              <a
+                href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="اینستاگرام نرمی‌شاپ"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors"
+              >
+                <InstagramIcon className="h-5 w-5" />
+              </a>
+              <a
+                href={`https://wa.me/${STORE_CONFIG.whatsappNumber}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="واتساپ نرمی‌شاپ"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors"
+              >
+                <MessageCircle className="h-5 w-5" />
+              </a>
+            </div>
+          </div>
+
+          {/* ستون ۲: دسته‌بندی‌ها */}
+          <div>
+            <h4 className="mb-4 text-base font-bold text-[#7A3550]">
+              دسته‌بندی محصولات
+            </h4>
+            <ul className="space-y-2.5 text-sm">
+              {CATEGORIES.map((cat) => (
+                <li key={cat.id}>
+                  <Link
+                    href={`/products?category=${cat.slug}`}
+                    className="hover:text-[#EF7FA3] transition-colors"
+                  >
+                    {cat.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* ستون ۳: راهنما و دسترسی سریع */}
+          <div>
+            <h4 className="mb-4 text-base font-bold text-[#7A3550]">
+              راهنمای خرید و قوانین
+            </h4>
+            <ul className="space-y-2.5 text-sm">
+              <li>
+                <Link
+                  href="/size-guide"
+                  className="hover:text-[#EF7FA3] transition-colors"
+                >
+                  راهنمای انتخاب سایز
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/about"
+                  className="hover:text-[#EF7FA3] transition-colors"
+                >
+                  شرایط ارسال و تعویض ۴۸ ساعته
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/account"
+                  className="hover:text-[#EF7FA3] transition-colors"
+                >
+                  پیگیری سفارش
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/size-guide#support"
+                  className="hover:text-[#EF7FA3] transition-colors"
+                >
+                  تماس با پشتیبانی
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* ستون ۴: ارتباط و نمادهای اعتماد */}
+          <div className="space-y-4">
+            <h4 className="text-base font-bold text-[#7A3550]">
+              پشتیبانی و مجوزها
+            </h4>
+            <div className="flex items-center gap-2 text-sm">
+              <Phone className="h-4 w-4 text-[#EF7FA3]" />
+              <span>تلفن پشتیبانی: {STORE_CONFIG.supportPhone}</span>
+            </div>
+            <div className="flex items-center gap-3 pt-2">
+              <div className="flex h-20 w-20 flex-col items-center justify-center rounded-2xl border border-[#FBDDE5] bg-[#FFF1F3]/50 p-2 text-center text-[11px] text-[#75646B]">
+                <ShieldCheck className="h-7 w-7 text-[#EF7FA3] mb-1" />
+                <span>نماد اعتماد</span>
+              </div>
+              <div className="flex h-20 w-20 flex-col items-center justify-center rounded-2xl border border-[#FBDDE5] bg-[#FFF1F3]/50 p-2 text-center text-[11px] text-[#75646B]">
+                <ShieldCheck className="h-7 w-7 text-[#2E8B57] mb-1" />
+                <span>پرداخت امن</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-10 border-t border-[#FBDDE5] pt-6 text-center text-[13px] text-[#75646B]">
+          تمامی حقوق مادی و معنوی این وب‌سایت متعلق به فروشگاه اینترنتی{" "}
+          <span className="font-semibold text-[#7A3550]">نرمی‌شاپ</span> است.
+        </div>
+      </div>
+    </footer>
+  );
+}

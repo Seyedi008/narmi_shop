@@ -1,0 +1,317 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import {
+  Search,
+  Heart,
+  ShoppingBag,
+  Menu,
+  X,
+  ChevronDown,
+  User,
+  MessageCircle,
+} from "lucide-react";
+import { InstagramIcon } from "@/components/ui/SocialIcons";
+import { CATEGORIES, STORE_CONFIG, CategoryItem } from "@/data/mockData";
+import { useCart } from "@/context/CartContext";
+import { toPersianDigits } from "@/lib/utils";
+
+export default function Header() {
+  const { totalCount, wishlist, openCart } = useCart();
+
+  const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [isCatAccordionOpen, setIsCatAccordionOpen] = useState(true);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    fetch("/api/categories")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const handleScroll = () => setIsScrolled(window.scrollY > 20);
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsDrawerOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  return (
+    <>
+      <header
+        className={`sticky top-0 z-40 transition-all duration-300 ${
+          isScrolled
+            ? "bg-[#FFF9F9]/90 backdrop-blur-md shadow-narmi py-3"
+            : "bg-[#FFF9F9]/80 backdrop-blur-sm py-4"
+        } border-b border-[#FBDDE5]`}
+      >
+        <div className="mx-auto flex w-[94%] max-w-[1440px] items-center justify-between gap-4">
+          {/* سمت راست: لوگوی واقعی سایت */}
+          <Link href="/" className="flex items-center gap-2.5 group shrink-0">
+            <img
+              src="/images/logo.png"
+              alt="لوگوی نرمی شاپ"
+              className="h-11 w-11 rounded-2xl object-cover shadow-narmi transition-transform duration-300 group-hover:scale-105"
+            />
+            <span
+              style={{ fontFamily: "var(--font-quicksand)" }}
+              className="text-xl font-bold tracking-tight text-[#EF7FA3] whitespace-nowrap"
+            >
+              Narmi Shop
+            </span>
+          </Link>
+
+          {/* وسط: منوی افقی یکپارچه */}
+          <nav className="hidden xl:flex items-center gap-6 text-[14px] font-semibold text-[#5A4A50] whitespace-nowrap">
+            <Link href="/" className="transition-colors hover:text-[#EF7FA3]">
+              خانه
+            </Link>
+            {categories.map((cat) => (
+              <Link
+                key={cat.id}
+                href={`/products?category=${cat.slug}`}
+                className="transition-colors hover:text-[#EF7FA3]"
+              >
+                {cat.name}
+              </Link>
+            ))}
+            <Link
+              href="/size-guide"
+              className="transition-colors hover:text-[#EF7FA3]"
+            >
+              راهنمای سایز
+            </Link>
+            <Link
+              href="/about"
+              className="transition-colors hover:text-[#EF7FA3]"
+            >
+              درباره ما و قوانین
+            </Link>
+          </nav>
+
+          {/* سمت چپ: جستجو، حساب، علاقه‌مندی و سبد خرید */}
+          <div className="flex items-center gap-2 shrink-0">
+            <form
+              action="/products"
+              className="hidden md:flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus-within:border-[#EF7FA3] transition-colors"
+            >
+              <input
+                type="text"
+                name="q"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="جستجو در محصولات..."
+                className="w-40 lg:w-48 bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
+              />
+              <button
+                type="submit"
+                aria-label="جستجو"
+                className="text-[#7A3550] hover:text-[#EF7FA3] transition-colors cursor-pointer"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+            </form>
+
+            <Link
+              href="/account"
+              aria-label="حساب کاربری"
+              className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
+            >
+              <User className="h-5 w-5" />
+            </Link>
+
+            <Link
+              href="/account"
+              aria-label="علاقه‌مندی‌ها"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
+            >
+              <Heart className="h-5 w-5" />
+              {wishlist.length > 0 && (
+                <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#EF7FA3] px-1 text-[11px] font-bold text-white">
+                  {toPersianDigits(wishlist.length)}
+                </span>
+              )}
+            </Link>
+
+            <button
+              type="button"
+              onClick={openCart}
+              aria-label="سبد خرید"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors cursor-pointer"
+            >
+              <ShoppingBag className="h-5 w-5" />
+              <span className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EF7FA3] px-1 text-xs font-bold text-white">
+                {toPersianDigits(totalCount)}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsDrawerOpen(true)}
+              aria-label="باز کردن منو"
+              className="flex xl:hidden h-10 items-center gap-1.5 rounded-xl bg-[#FBDDE5]/70 px-3 text-sm font-semibold text-[#7A3550] hover:bg-[#FBDDE5] transition-colors cursor-pointer"
+            >
+              <Menu className="h-5 w-5" />
+              <span className="hidden sm:inline">منو</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* منوی کشویی موبایل و تبلت */}
+      {isDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex">
+          <div
+            onClick={() => setIsDrawerOpen(false)}
+            className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs transition-opacity"
+          />
+
+          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between bg-[#FFF9F9] p-5 shadow-2xl overflow-y-auto">
+            <div>
+              <div className="flex items-center justify-between border-b border-[#FBDDE5] pb-4">
+                <span className="text-lg font-bold text-[#7A3550]">
+                  منوی نرمی‌شاپ
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsDrawerOpen(false)}
+                  aria-label="بستن منو"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550] hover:bg-[#FBDDE5]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <form action="/products" className="mt-4">
+                <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2.5 border border-[#FBDDE5]">
+                  <input
+                    type="text"
+                    name="q"
+                    placeholder="جستجو در محصولات..."
+                    className="w-full bg-transparent text-sm text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
+                  />
+                  <Search className="h-4 w-4 text-[#7A3550]" />
+                </div>
+              </form>
+
+              <ul className="mt-5 space-y-2 text-[15px] font-semibold">
+                <li>
+                  <Link
+                    href="/"
+                    onClick={() => setIsDrawerOpen(false)}
+                    className="block rounded-xl px-3 py-2.5 hover:bg-[#FFF1F3] text-[#5A4A50]"
+                  >
+                    خانه
+                  </Link>
+                </li>
+
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setIsCatAccordionOpen(!isCatAccordionOpen)}
+                    className="flex w-full items-center justify-between rounded-xl bg-[#FFF1F3] px-3 py-2.5 text-[#7A3550]"
+                  >
+                    <span>دسته‌بندی محصولات</span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-200 ${
+                        isCatAccordionOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {isCatAccordionOpen && (
+                    <ul className="mt-1.5 space-y-1 pr-4 border-r-2 border-[#FBDDE5]">
+                      {categories.map((cat) => (
+                        <li key={cat.id}>
+                          <Link
+                            href={`/products?category=${cat.slug}`}
+                            onClick={() => setIsDrawerOpen(false)}
+                            className="block rounded-lg px-3 py-2 text-sm font-normal text-[#5A4A50] hover:bg-[#FBDDE5]/50 hover:text-[#7A3550]"
+                          >
+                            {cat.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+
+                <li>
+                  <Link
+                    href="/size-guide"
+                    onClick={() => setIsDrawerOpen(false)}
+                    className="block rounded-xl px-3 py-2.5 hover:bg-[#FFF1F3] text-[#5A4A50]"
+                  >
+                    راهنمای سایز و پشتیبانی
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/about"
+                    onClick={() => setIsDrawerOpen(false)}
+                    className="block rounded-xl px-3 py-2.5 hover:bg-[#FFF1F3] text-[#5A4A50]"
+                  >
+                    درباره ما و قوانین ارسال و تعویض
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div className="mt-6 border-t border-[#FBDDE5] pt-4 space-y-3">
+              <Link
+                href="/account"
+                onClick={() => setIsDrawerOpen(false)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] transition-colors"
+              >
+                <User className="h-4 w-4" />
+                <span>ورود / ثبت‌نام در سایت</span>
+              </Link>
+
+              <div className="flex items-center justify-between text-xs text-[#5A4A50] pt-1">
+                <span>پشتیبانی: {STORE_CONFIG.supportPhone}</span>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={`https://wa.me/${STORE_CONFIG.whatsappNumber}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="واتساپ"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E3F4E8] text-[#2E8B57]"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="اینستاگرام"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBDDE5] text-[#7A3550]"
+                  >
+                    <InstagramIcon className="h-4 w-4" />
+                  </a>
+                </div>
+              </div>
+
+              <p className="text-center text-xs text-[#75646B]">
+                ارسال سراسری و ۴۸ ساعت ضمانت تعویض سایز
+              </p>
+            </div>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
