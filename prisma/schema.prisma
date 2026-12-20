@@ -47,33 +47,37 @@ model HomeSection {
 }
 
 model Category {
-  id          String    @id @default(cuid())
-  name        String
-  slug        String    @unique
-  description String?
-  image       String?
-  products    Product[]
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  description     String?
+  image           String?
+  metaTitle       String?
+  metaDescription String?
+  products        Product[]
 }
 
 model Product {
-  id           String            @id @default(cuid())
-  title        String
-  slug         String            @unique
-  shortDesc    String
-  description  String
-  material     String
-  washCare     String
-  badge        String?
-  rating       Float             @default(5.0)
-  reviewCount  Int               @default(0)
-  categoryId   String
-  category     Category          @relation(fields: [categoryId], references: [id])
-  images       ProductImage[]
-  variants     ProductVariant[]
-  createdAt    DateTime          @default(now())
-  reviews      ProductReview[]
-  questions    ProductQuestion[]
-  wishlistedBy WishlistItem[]
+  id              String            @id @default(cuid())
+  title           String
+  slug            String            @unique
+  shortDesc       String
+  description     String
+  material        String
+  washCare        String
+  badge           String?
+  metaTitle       String?
+  metaDescription String?
+  rating          Float             @default(5.0)
+  reviewCount     Int               @default(0)
+  categoryId      String
+  category        Category          @relation(fields: [categoryId], references: [id])
+  images          ProductImage[]
+  variants        ProductVariant[]
+  createdAt       DateTime          @default(now())
+  reviews         ProductReview[]
+  questions       ProductQuestion[]
+  wishlistedBy    WishlistItem[]
 }
 
 model ProductImage {

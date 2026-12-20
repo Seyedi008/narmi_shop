@@ -133,6 +133,8 @@ export async function getStoreCatalogServer(): Promise<{
     material: p.material,
     washCare: p.washCare,
     badge: p.badge ?? undefined,
+    metaTitle: p.metaTitle ?? undefined,
+    metaDescription: p.metaDescription ?? undefined,
     rating: p.rating,
     reviewCount: p.reviewCount,
     images: p.images.map((img) => img.url),
@@ -153,6 +155,8 @@ export async function getStoreCatalogServer(): Promise<{
     slug: c.slug,
     description: c.description || "",
     image: c.image || "/images/logo.png",
+    metaTitle: c.metaTitle ?? undefined,
+    metaDescription: c.metaDescription ?? undefined,
   }));
 
   const settings = dbSettings ?? getDefaultStoreSettings();
@@ -244,6 +248,8 @@ export async function getProductDetailServer(slugParam: string): Promise<{
     material: found.material,
     washCare: found.washCare,
     badge: found.badge ?? undefined,
+    metaTitle: found.metaTitle ?? undefined,
+    metaDescription: found.metaDescription ?? undefined,
     rating: found.rating,
     reviewCount: found.reviewCount,
     images: found.images.map((img) => img.url),

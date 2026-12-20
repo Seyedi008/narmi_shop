@@ -4,6 +4,11 @@ import { cacheLife } from "next/cache";
 import ProductDetailClient from "@/components/product/ProductDetailClient";
 import { prisma } from "@/lib/prisma";
 import { getProductDetailServer } from "@/lib/store-data";
+import {
+  buildBreadcrumbJsonLd,
+  buildProductJsonLd,
+  toAbsoluteUrl,
+} from "@/lib/seo";
 
 async function getProductMeta(slug: string) {
   "use cache";
@@ -12,7 +17,14 @@ async function getProductMeta(slug: string) {
     const decoded = decodeURIComponent(slug);
     return await prisma.product.findFirst({
       where: { OR: [{ slug: decoded }, { id: decoded }] },
-      select: { title: true, shortDesc: true },
+      select: {
+        title: true,
+        slug: true,
+        shortDesc: true,
+        metaTitle: true,
+        metaDescription: true,
+        images: { orderBy: { order: "asc" }, take: 1, select: { url: true } },
+      },
     });
   } catch {
     return null;
@@ -28,12 +40,39 @@ export async function generateMetadata({
   const prod = await getProductMeta(slug);
   if (!prod) {
     return {
-      title: "محصول | نرمی‌شاپ",
+      title: "محصول یافت نشد",
+      robots: { index: false, follow: true },
     };
   }
+
+  const title = prod.metaTitle || prod.title;
+  const description = prod.metaDescription || prod.shortDesc;
+  const canonicalPath = `/product/${encodeURIComponent(prod.slug)}`;
+  const ogImage = prod.images[0]?.url
+    ? toAbsoluteUrl(prod.images[0].url)
+    : undefined;
+
   return {
-    title: `${prod.title} | نرمی‌شاپ`,
-    description: prod.shortDesc,
+    title,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      type: "website",
+      title,
+      description,
+      url: canonicalPath,
+      ...(ogImage
+        ? { images: [{ url: ogImage, alt: prod.title }] }
+        : {}),
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      ...(ogImage ? { images: [ogImage] } : {}),
+    },
   };
 }
 
@@ -56,12 +95,45 @@ async function ProductDetailLoader({
   const { slug } = await params;
   const detail = await getProductDetailServer(slug);
 
+  if (!detail?.product) {
+    return (
+      <ProductDetailClient
+        product={null}
+        initialReviews={[]}
+        initialQuestions={[]}
+      />
+    );
+  }
+
+  const productJsonLd = buildProductJsonLd(detail.product, detail.reviews);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "خانه", url: "/" },
+    {
+      name: detail.product.categoryName,
+      url: `/products?category=${encodeURIComponent(detail.product.categorySlug)}`,
+    },
+    {
+      name: detail.product.title,
+      url: `/product/${encodeURIComponent(detail.product.slug)}`,
+    },
+  ]);
+
   return (
-    <ProductDetailClient
-      product={detail?.product ?? null}
-      initialReviews={detail?.reviews ?? []}
-      initialQuestions={detail?.questions ?? []}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+      />
+      <ProductDetailClient
+        product={detail.product}
+        initialReviews={detail.reviews}
+        initialQuestions={detail.questions}
+      />
+    </>
   );
 }
 

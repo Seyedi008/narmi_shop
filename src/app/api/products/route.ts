@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdminAuthenticated } from "@/lib/session";
+import { slugifyText } from "@/lib/seo";
 
 interface ModelInput {
   name: string;
@@ -59,6 +60,8 @@ export async function GET() {
       material: p.material,
       washCare: p.washCare,
       badge: p.badge ?? undefined,
+      metaTitle: p.metaTitle ?? undefined,
+      metaDescription: p.metaDescription ?? undefined,
       rating: p.rating,
       reviewCount: p.reviewCount,
       images: p.images.map((img) => img.url),
@@ -178,8 +181,17 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { title, categorySlug, description, material, washCare, badge } =
-      body;
+    const {
+      title,
+      slug: rawSlug,
+      categorySlug,
+      description,
+      material,
+      washCare,
+      badge,
+      metaTitle,
+      metaDescription,
+    } = body;
 
     if (!title || !String(title).trim()) {
       return NextResponse.json(
@@ -213,7 +225,12 @@ export async function POST(req: Request) {
     const cleanDesc =
       description?.trim() || "تولید شده از الیاف لطیف و باکیفیت در نرمی‌شاپ.";
 
-    const slug = `narmi-${Date.now()}`;
+    let slug = slugifyText(String(rawSlug || title), "narmi");
+    const existingSlug = await prisma.product.findUnique({ where: { slug } });
+    if (existingSlug) {
+      slug = `${slug}-${Date.now().toString().slice(-5)}`;
+    }
+
     const created = await prisma.product.create({
       data: {
         title: String(title).trim(),
@@ -223,6 +240,14 @@ export async function POST(req: Request) {
         material: material ? String(material).trim() : "",
         washCare: washCare ? String(washCare).trim() : "",
         badge: badge && String(badge).trim() ? String(badge).trim() : null,
+        metaTitle:
+          metaTitle && String(metaTitle).trim()
+            ? String(metaTitle).trim()
+            : null,
+        metaDescription:
+          metaDescription && String(metaDescription).trim()
+            ? String(metaDescription).trim()
+            : null,
         categoryId: category.id,
         images: {
           create: allImages,
@@ -248,8 +273,18 @@ export async function PUT(req: Request) {
     }
 
     const body = await req.json();
-    const { id, title, categorySlug, description, material, washCare, badge } =
-      body;
+    const {
+      id,
+      title,
+      slug: rawSlug,
+      categorySlug,
+      description,
+      material,
+      washCare,
+      badge,
+      metaTitle,
+      metaDescription,
+    } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -286,6 +321,21 @@ export async function PUT(req: Request) {
       body,
       category.image || "/images/logo.png"
     );
+
+    let nextSlug: string | undefined;
+    if (rawSlug !== undefined && String(rawSlug).trim()) {
+      const candidate = slugifyText(String(rawSlug), "narmi");
+      const conflict = await prisma.product.findFirst({
+        where: { slug: candidate, NOT: { id } },
+      });
+      if (conflict) {
+        return NextResponse.json(
+          { error: "این آدرس (Slug) قبلاً برای محصول دیگری ثبت شده است" },
+          { status: 409 }
+        );
+      }
+      nextSlug = candidate;
+    }
 
     const cleanDesc =
       description?.trim() || "تولید شده از الیاف لطیف و باکیفیت در نرمی‌شاپ.";
@@ -352,6 +402,7 @@ export async function PUT(req: Request) {
         where: { id },
         data: {
           title: String(title).trim(),
+          ...(nextSlug ? { slug: nextSlug } : {}),
           categoryId: category.id,
           shortDesc: cleanDesc,
           description: cleanDesc,
@@ -365,6 +416,20 @@ export async function PUT(req: Request) {
             ? {
                 badge:
                   badge && String(badge).trim() ? String(badge).trim() : null,
+              }
+            : {}),
+          ...(metaTitle !== undefined
+            ? {
+                metaTitle: String(metaTitle).trim()
+                  ? String(metaTitle).trim()
+                  : null,
+              }
+            : {}),
+          ...(metaDescription !== undefined
+            ? {
+                metaDescription: String(metaDescription).trim()
+                  ? String(metaDescription).trim()
+                  : null,
               }
             : {}),
           images: {

@@ -112,6 +112,9 @@ export default function AdminPage() {
   >(CATEGORIES);
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [catName, setCatName] = useState("");
+  const [catSlug, setCatSlug] = useState("");
+  const [catMetaTitle, setCatMetaTitle] = useState("");
+  const [catMetaDescription, setCatMetaDescription] = useState("");
   const [catDesc, setCatDesc] = useState("");
   const [catImage, setCatImage] = useState("");
   const [isUploadingCatImg, setIsUploadingCatImg] = useState(false);
@@ -121,6 +124,9 @@ export default function AdminPage() {
   const [productSearch, setProductSearch] = useState("");
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
+  const [newSlug, setNewSlug] = useState("");
+  const [newMetaTitle, setNewMetaTitle] = useState("");
+  const [newMetaDescription, setNewMetaDescription] = useState("");
   const [newCategory, setNewCategory] = useState(CATEGORIES[0].slug);
   const [newDescription, setNewDescription] = useState("");
   const [newMaterial, setNewMaterial] = useState("");
@@ -319,6 +325,9 @@ export default function AdminPage() {
   const resetCategoryForm = () => {
     setEditingCatId(null);
     setCatName("");
+    setCatSlug("");
+    setCatMetaTitle("");
+    setCatMetaDescription("");
     setCatDesc("");
     setCatImage("");
   };
@@ -336,6 +345,9 @@ export default function AdminPage() {
       body: JSON.stringify({
         ...(isEditing ? { id: editingCatId } : {}),
         name: catName.trim(),
+        slug: catSlug.trim(),
+        metaTitle: catMetaTitle.trim(),
+        metaDescription: catMetaDescription.trim(),
         description: catDesc.trim(),
         image: catImage || "/images/logo.png",
       }),
@@ -450,6 +462,9 @@ export default function AdminPage() {
   const resetProductForm = () => {
     setEditingProductId(null);
     setNewTitle("");
+    setNewSlug("");
+    setNewMetaTitle("");
+    setNewMetaDescription("");
     setNewDescription("");
     setNewMaterial("");
     setNewWashCare("");
@@ -463,6 +478,9 @@ export default function AdminPage() {
   const handleStartEditProduct = (prod: ProductItem) => {
     setEditingProductId(prod.id);
     setNewTitle(prod.title);
+    setNewSlug(prod.slug || "");
+    setNewMetaTitle(prod.metaTitle || "");
+    setNewMetaDescription(prod.metaDescription || "");
     setNewCategory(prod.categorySlug);
     setNewDescription(prod.description || prod.shortDesc || "");
     setNewMaterial(prod.material || "");
@@ -525,6 +543,9 @@ export default function AdminPage() {
       body: JSON.stringify({
         ...(isEditing ? { id: editingProductId } : {}),
         title: newTitle.trim(),
+        slug: newSlug.trim(),
+        metaTitle: newMetaTitle.trim(),
+        metaDescription: newMetaDescription.trim(),
         categorySlug: newCategory,
         description: newDescription,
         material: newMaterial,
@@ -1219,6 +1240,36 @@ export default function AdminPage() {
                   >
                     {editingCatId ? "ذخیره ویرایش" : "+ ثبت دسته‌بندی"}
                   </button>
+
+                  <details className="sm:col-span-2 lg:col-span-4 rounded-2xl bg-[#FFF1F3]/60 border border-[#FBDDE5] px-4 py-2.5">
+                    <summary className="text-[11px] font-bold text-[#7A3550] cursor-pointer select-none">
+                      تنظیمات سئو دسته‌بندی (اختیاری — برای گوگل)
+                    </summary>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3">
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={catSlug}
+                        onChange={(e) => setCatSlug(e.target.value)}
+                        placeholder="Slug آدرس انگلیسی (مثلاً: cotton-pajamas)"
+                        className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5] text-left"
+                      />
+                      <input
+                        type="text"
+                        value={catMetaTitle}
+                        onChange={(e) => setCatMetaTitle(e.target.value)}
+                        placeholder="Meta Title سئو (اختیاری)"
+                        className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
+                      />
+                      <input
+                        type="text"
+                        value={catMetaDescription}
+                        onChange={(e) => setCatMetaDescription(e.target.value)}
+                        placeholder="Meta Description سئو (اختیاری)"
+                        className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
+                      />
+                    </div>
+                  </details>
                 </form>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-[#FBDDE5]">
@@ -1253,6 +1304,9 @@ export default function AdminPage() {
                             onClick={() => {
                               setEditingCatId(c.id);
                               setCatName(c.name);
+                              setCatSlug(c.slug || "");
+                              setCatMetaTitle(c.metaTitle || "");
+                              setCatMetaDescription(c.metaDescription || "");
                               setCatDesc(c.description || "");
                               setCatImage(c.image || "");
                             }}
@@ -1610,6 +1664,51 @@ export default function AdminPage() {
                     />
                   </div>
                 </div>
+
+                <details className="rounded-2xl bg-[#FFF1F3]/60 p-3.5 border border-[#FBDDE5]">
+                  <summary className="text-xs font-bold text-[#7A3550] cursor-pointer select-none">
+                    تنظیمات سئو محصول (اختیاری — در صورت خالی ماندن به صورت خودکار ساخته می‌شود)
+                  </summary>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                        آدرس لینک محصول / Slug (اختیاری - انگلیسی یا فارسی)
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={newSlug}
+                        onChange={(e) => setNewSlug(e.target.value)}
+                        placeholder="مثلاً: set-khab-nakh-panbeh"
+                        className="w-full rounded-xl bg-white px-3.5 py-2 text-xs border border-[#FBDDE5] text-left"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                        عنوان سئو گوگل / Meta Title (اختیاری - ۵۰ تا ۶۰ کاراکتر)
+                      </label>
+                      <input
+                        type="text"
+                        value={newMetaTitle}
+                        onChange={(e) => setNewMetaTitle(e.target.value)}
+                        placeholder="مثلاً: خرید ست خواب نخی خرسی | نرمی‌شاپ"
+                        className="w-full rounded-xl bg-white px-3.5 py-2 text-xs border border-[#FBDDE5]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                        توضیحات متا / Meta Description (اختیاری - ۱۲۰ تا ۱۶۰ کاراکتر)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={newMetaDescription}
+                        onChange={(e) => setNewMetaDescription(e.target.value)}
+                        placeholder="توضیح جذاب برای نمایش در نتایج جستجوی گوگل..."
+                        className="w-full rounded-xl bg-white px-3.5 py-2 text-xs border border-[#FBDDE5]"
+                      />
+                    </div>
+                  </div>
+                </details>
 
                 {/* آپلود تصاویر بیشتر گالری محصول */}
                 <div className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-3">

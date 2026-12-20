@@ -1,6 +1,17 @@
 import React, { Suspense } from "react";
+import type { Metadata } from "next";
 import HomeClient from "@/components/home/HomeClient";
 import { getStoreCatalogServer } from "@/lib/store-data";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  title: "نرمی شاپ | فروشگاه لباس‌های راحتی دخترانه و زنانه",
+  description:
+    "خرید اینترنتی ست‌های راحتی نخی، لباس خواب، هودی و پاپوش‌های لطیف دخترانه و زنانه با ارسال سریع به سراسر کشور و ضمانت تعویض سایز.",
+  alternates: {
+    canonical: "/",
+  },
+};
 
 function HomeSkeleton() {
   return (
@@ -33,15 +44,28 @@ async function HomeData() {
   const { products, categories, settings, featuredReviews, slides, sections } =
     await getStoreCatalogServer();
 
+  const orgJsonLd = buildOrganizationJsonLd();
+  const webSiteJsonLd = buildWebSiteJsonLd();
+
   return (
-    <HomeClient
-      products={products}
-      categories={categories}
-      settings={settings}
-      featuredReviews={featuredReviews}
-      slides={slides}
-      sections={sections}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd) }}
+      />
+      <HomeClient
+        products={products}
+        categories={categories}
+        settings={settings}
+        featuredReviews={featuredReviews}
+        slides={slides}
+        sections={sections}
+      />
+    </>
   );
 }
 

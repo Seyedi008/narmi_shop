@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdminAuthenticated } from "@/lib/session";
+import { slugifyText } from "@/lib/seo";
 
 export async function GET() {
   try {
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { name, description, image } = body;
+    const { name, slug: rawSlug, metaTitle, metaDescription, description, image } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json(
@@ -35,11 +36,21 @@ export async function POST(req: Request) {
       );
     }
 
-    const slug = `cat-${Date.now()}`;
+    let slug = slugifyText(String(rawSlug || name), "cat");
+    const existingWithSlug = await prisma.category.findUnique({ where: { slug } });
+    if (existingWithSlug) {
+      slug = `${slug}-${Date.now().toString().slice(-5)}`;
+    }
+
     const created = await prisma.category.create({
       data: {
         name: name.trim(),
         slug,
+        metaTitle: metaTitle && String(metaTitle).trim() ? String(metaTitle).trim() : null,
+        metaDescription:
+          metaDescription && String(metaDescription).trim()
+            ? String(metaDescription).trim()
+            : null,
         description:
           description?.trim() || `جدیدترین مدل‌های ${name.trim()} در نرمی‌شاپ`,
         image: image || "/images/logo.png",
@@ -60,7 +71,7 @@ export async function PUT(req: Request) {
     }
 
     const body = await req.json();
-    const { id, name, description, image } = body;
+    const { id, name, slug: rawSlug, metaTitle, metaDescription, description, image } = body;
 
     if (!id || !name || !name.trim()) {
       return NextResponse.json(
@@ -69,10 +80,40 @@ export async function PUT(req: Request) {
       );
     }
 
+    let nextSlug: string | undefined;
+    if (rawSlug !== undefined && String(rawSlug).trim()) {
+      const candidate = slugifyText(String(rawSlug), "cat");
+      const conflict = await prisma.category.findFirst({
+        where: { slug: candidate, NOT: { id } },
+      });
+      if (conflict) {
+        return NextResponse.json(
+          { error: "این آدرس (Slug) قبلاً برای دسته‌بندی دیگری ثبت شده است" },
+          { status: 409 }
+        );
+      }
+      nextSlug = candidate;
+    }
+
     const updated = await prisma.category.update({
       where: { id },
       data: {
         name: name.trim(),
+        ...(nextSlug ? { slug: nextSlug } : {}),
+        ...(metaTitle !== undefined
+          ? {
+              metaTitle: String(metaTitle).trim()
+                ? String(metaTitle).trim()
+                : null,
+            }
+          : {}),
+        ...(metaDescription !== undefined
+          ? {
+              metaDescription: String(metaDescription).trim()
+                ? String(metaDescription).trim()
+                : null,
+            }
+          : {}),
         description:
           description?.trim() || `جدیدترین مدل‌های ${name.trim()} در نرمی‌شاپ`,
         ...(image ? { image } : {}),

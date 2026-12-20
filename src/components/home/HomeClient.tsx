@@ -98,6 +98,8 @@ export default function HomeClient({
                     <img
                       src={cat.image || "/images/logo.png"}
                       alt={cat.name}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full rounded-full object-cover"
                       onError={(e) => {
                         e.currentTarget.src = "/images/logo.png";
@@ -346,6 +348,8 @@ export default function HomeClient({
                     <img
                       src={b.image}
                       alt={b.title || section.title || "پوستر تبلیغاتی"}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       onError={(e) => {
                         e.currentTarget.src = "/images/hero.jpg";
@@ -550,6 +554,8 @@ export default function HomeClient({
                         key={sl.id}
                         src={sl.image || "/images/hero.jpg"}
                         alt={sl.title}
+                        fetchPriority={idx === 0 ? "high" : "auto"}
+                        decoding="async"
                         className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
                           idx === safeSlideIdx ? "opacity-100" : "opacity-0 pointer-events-none"
                         }`}

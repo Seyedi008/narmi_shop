@@ -4,6 +4,8 @@ export interface CategoryItem {
   slug: string;
   description: string;
   image: string;
+  metaTitle?: string;
+  metaDescription?: string;
 }
 
 export interface ProductVariantItem {
@@ -27,6 +29,8 @@ export interface ProductItem {
   material: string;
   washCare: string;
   badge?: string;
+  metaTitle?: string;
+  metaDescription?: string;
   rating: number;
   reviewCount: number;
   images: string[];

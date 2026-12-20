@@ -304,6 +304,8 @@ export default function ProductDetailClient({
               <img
                 src={productImages[activeImageIdx] || productImages[0]}
                 alt={`${product.title} - ${activeModelName}`}
+                fetchPriority="high"
+                decoding="async"
                 className="h-full w-full object-cover transition-all duration-300"
                 onError={(e) => {
                   e.currentTarget.src = "/images/logo.png";
@@ -367,7 +369,9 @@ export default function ProductDetailClient({
                   >
                     <img
                       src={imgUrl}
-                      alt={`نمای ${toPersianDigits(idx + 1)}`}
+                      alt={`${product.title} - نمای ${toPersianDigits(idx + 1)}`}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover"
                     />
                   </button>
@@ -805,7 +809,9 @@ export default function ProductDetailClient({
                           >
                             <img
                               src={rev.imageUrl}
-                              alt="عکس ارسالی خریدار"
+                              alt={`عکس خریدار از ${product.title}`}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover"
                             />
                           </button>

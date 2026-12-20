@@ -3,6 +3,7 @@ import { Vazirmatn, Quicksand } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/context/CartContext";
 import MiniCartDrawer from "@/components/cart/MiniCartDrawer";
+import { getSiteUrl } from "@/lib/seo";
 
 const vazirmatn = Vazirmatn({
   subsets: ["arabic"],
@@ -16,10 +17,66 @@ const quicksand = Quicksand({
   variable: "--font-quicksand",
 });
 
+const siteUrl = getSiteUrl();
+const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+
 export const metadata: Metadata = {
-  title: "نرمی شاپ | فروشگاه لباس‌های راحتی دخترانه و زنانه",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "نرمی شاپ | فروشگاه لباس‌های راحتی دخترانه و زنانه",
+    template: "%s | نرمی شاپ",
+  },
   description:
-    "نرمی و راحتی واقعی در خانه با ست‌های راحتی، لباس خواب، هودی و پاپوش‌های لطیف",
+    "نرمی و راحتی واقعی در خانه؛ خرید آنلاین ست‌های راحتی نخی، لباس خواب، هودی، دورس و پاپوش‌های لطیف دخترانه و زنانه با ارسال سریع به سراسر ایران.",
+  keywords: [
+    "نرمی شاپ",
+    "لباس راحتی زنانه",
+    "لباس راحتی دخترانه",
+    "ست راحتی نخی",
+    "لباس خواب زنانه",
+    "هودی و دورس راحتی",
+    "پاپوش خرگوشی",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "fa_IR",
+    url: siteUrl,
+    siteName: "نرمی شاپ | Narmi Shop",
+    title: "نرمی شاپ | فروشگاه لباس‌های راحتی دخترانه و زنانه",
+    description:
+      "نرمی و راحتی واقعی در خانه با ست‌های راحتی، لباس خواب، هودی و پاپوش‌های لطیف",
+    images: [
+      {
+        url: "/images/hero.jpg",
+        width: 1200,
+        height: 630,
+        alt: "نرمی شاپ - فروشگاه لباس‌های راحتی دخترانه و زنانه",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "نرمی شاپ | فروشگاه لباس‌های راحتی دخترانه و زنانه",
+    description:
+      "نرمی و راحتی واقعی در خانه با ست‌های راحتی، لباس خواب، هودی و پاپوش‌های لطیف",
+    images: ["/images/hero.jpg"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  ...(googleVerification
+    ? { verification: { google: googleVerification } }
+    : {}),
   icons: {
     icon: "/images/logo.png",
     apple: "/images/logo.png",
