@@ -31,7 +31,7 @@ function ProductDetailContent() {
 
   const { addToCart, toggleWishlist, wishlist } = useCart();
 
-  const [selectedColor, setSelectedColor] = useState("");
+  const [selectedModelName, setSelectedModelName] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
   const [activeTab, setActiveTab] = useState<"desc" | "size" | "reviews">("desc");
   const [isSizeModalOpen, setIsSizeModalOpen] = useState(false);
@@ -51,15 +51,14 @@ function ProductDetailContent() {
         setProduct(found);
         setActiveImageIdx(0);
 
-        const firstColor = found.variants[0]?.colorHex || "";
-        setSelectedColor(firstColor);
-        const colorVariants = found.variants.filter(
-          (v) => v.colorHex === firstColor
+        const firstModel = found.variants[0]?.colorName || "";
+        setSelectedModelName(firstModel);
+
+        const modelVariants = found.variants.filter(
+          (v) => v.colorName === firstModel
         );
         setSelectedSize(
-          colorVariants.length === 1 && colorVariants[0].stock > 0
-            ? colorVariants[0].size
-            : ""
+          modelVariants.length > 0 ? modelVariants[0].size : ""
         );
       })
       .catch(() => {
@@ -84,6 +83,43 @@ function ProductDetailContent() {
       ? product.images
       : ["/images/logo.png"];
 
+  // استخراج لیست یکتای مدل‌ها/لباس‌ها همراه با اندیس عکس اختصاصی هر مدل
+  const uniqueModels = Array.from(
+    new Map(product.variants.map((v) => [v.colorName, v])).values()
+  );
+
+  const activeModelName =
+    selectedModelName || uniqueModels[0]?.colorName || "";
+  const variantsForModel = product.variants.filter(
+    (v) => v.colorName === activeModelName
+  );
+
+  const activeVariant =
+    variantsForModel.find((v) => v.size === selectedSize) || variantsForModel[0];
+  const isOutOfStock = !activeVariant || activeVariant.stock <= 0;
+  const isWishlisted = wishlist.includes(product.id);
+
+  const currentPrice = activeVariant?.price || 0;
+  const originalPrice = activeVariant?.originalPrice || null;
+  const hasDiscount = Boolean(originalPrice && originalPrice > currentPrice);
+  const discountValue = hasDiscount ? (originalPrice as number) - currentPrice : 0;
+
+  const handleSelectModel = (modelName: string, modelIdx: number) => {
+    setSelectedModelName(modelName);
+    if (productImages[modelIdx]) {
+      setActiveImageIdx(modelIdx);
+    }
+    const nextVariants = product.variants.filter(
+      (v) => v.colorName === modelName
+    );
+    if (
+      nextVariants.length > 0 &&
+      !nextVariants.some((v) => v.size === selectedSize)
+    ) {
+      setSelectedSize(nextVariants[0].size);
+    }
+  };
+
   const handleNextImage = () => {
     setActiveImageIdx((prev) => (prev + 1) % productImages.length);
   };
@@ -93,19 +129,6 @@ function ProductDetailContent() {
       (prev) => (prev - 1 + productImages.length) % productImages.length
     );
   };
-
-  const uniqueColors = Array.from(
-    new Map(product.variants.map((v) => [v.colorHex, v])).values()
-  );
-  const activeColorHex = selectedColor || uniqueColors[0]?.colorHex || "";
-  const variantsForColor = product.variants.filter(
-    (v) => v.colorHex === activeColorHex
-  );
-
-  const activeVariant =
-    variantsForColor.find((v) => v.size === selectedSize) || variantsForColor[0];
-  const isOutOfStock = !activeVariant || activeVariant.stock <= 0;
-  const isWishlisted = wishlist.includes(product.id);
 
   const handleAdd = () => {
     if (!selectedSize) {
@@ -135,14 +158,12 @@ function ProductDetailContent() {
       </nav>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5]">
-        {/* گالری تصاویر چندتایی ورق‌زدنی */}
+        {/* گالری تصاویر */}
         <div className="space-y-4">
           <div className="relative aspect-[4/5] w-full max-w-md mx-auto overflow-hidden rounded-[20px] bg-gradient-to-br from-[#FFF1F3] to-[#FBDDE5] border border-[#FBDDE5]">
             <img
-              src={productImages[activeImageIdx]}
-              alt={`${product.title} - تصویر ${toPersianDigits(
-                activeImageIdx + 1
-              )}`}
+              src={productImages[activeImageIdx] || productImages[0]}
+              alt={`${product.title} - ${activeModelName}`}
               className="h-full w-full object-cover transition-all duration-300"
               onError={(e) => {
                 e.currentTarget.src = "/images/logo.png";
@@ -182,7 +203,12 @@ function ProductDetailContent() {
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setActiveImageIdx(idx)}
+                  onClick={() => {
+                    setActiveImageIdx(idx);
+                    if (uniqueModels[idx]) {
+                      setSelectedModelName(uniqueModels[idx].colorName);
+                    }
+                  }}
                   className={`h-20 w-16 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
                     activeImageIdx === idx
                       ? "border-[#EF7FA3] scale-105 shadow-narmi"
@@ -223,17 +249,23 @@ function ProductDetailContent() {
                   {product.badge}
                 </span>
               )}
-            </div>
-
-            <div className="flex items-center gap-3 pt-1">
-              <span className="text-2xl font-bold text-[#7A3550]">
-                {formatPrice(activeVariant?.price || 0)}
-              </span>
-              {activeVariant?.originalPrice && (
-                <span className="text-sm text-[#75646B] line-through">
-                  {formatPrice(activeVariant.originalPrice)}
+              {hasDiscount && (
+                <span className="rounded-full bg-[#EF7FA3] px-3 py-0.5 text-xs font-bold text-white">
+                  {formatPrice(discountValue)} تخفیف
                 </span>
               )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {hasDiscount && (
+                <span className="text-base text-[#75646B] line-through">
+                  {formatPrice(originalPrice as number)}
+                </span>
+              )}
+              <span className="text-2xl font-bold text-[#7A3550]">
+                {formatPrice(currentPrice)}
+              </span>
+
               {!isOutOfStock ? (
                 <span className="rounded-full bg-[#E3F4E8] px-3 py-1 text-xs font-bold text-[#2E8B57]">
                   موجود در انبار ({toPersianDigits(activeVariant.stock)} عدد)
@@ -249,34 +281,34 @@ function ProductDetailContent() {
               {product.shortDesc}
             </p>
 
-            {/* انتخاب رنگ */}
+            {/* انتخاب مدل / طرح لباس (با کلیک روی هر کدام عکس همان مدل نمایش داده می‌شود) */}
             <div className="pt-2">
               <span className="block text-xs font-bold text-[#7A3550] mb-2">
-                انتخاب رنگ:
+                انتخاب مدل / طرح لباس:
               </span>
-              <div className="flex items-center gap-2.5">
-                {uniqueColors.map((c) => {
-                  const isSelected = c.colorHex === activeColorHex;
+              <div className="flex flex-wrap items-center gap-2.5">
+                {uniqueModels.map((m, idx) => {
+                  const isSelected = m.colorName === activeModelName;
                   return (
                     <button
-                      key={c.colorHex}
+                      key={m.colorName}
                       type="button"
-                      onClick={() => {
-                        setSelectedColor(c.colorHex);
-                        setSelectedSize("");
-                      }}
-                      className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold border transition-all cursor-pointer ${
+                      onClick={() => handleSelectModel(m.colorName, idx)}
+                      className={`flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold border transition-all cursor-pointer ${
                         isSelected
-                          ? "border-[#7A3550] bg-[#FFF1F3] text-[#7A3550]"
-                          : "border-[#FBDDE5] bg-white text-[#5A4A50]"
+                          ? "border-[#EF7FA3] bg-[#FFF1F3] text-[#7A3550] shadow-sm"
+                          : "border-[#FBDDE5] bg-white text-[#5A4A50] hover:border-[#EF7FA3]"
                       }`}
                     >
-                      <span
-                        className="h-4 w-4 rounded-full border border-black/10"
-                        style={{ backgroundColor: c.colorHex }}
-                      />
-                      <span>{c.colorName}</span>
-                      {isSelected && <Check className="h-3.5 w-3.5" />}
+                      {productImages[idx] && (
+                        <img
+                          src={productImages[idx]}
+                          alt={m.colorName}
+                          className="h-6 w-6 rounded-full object-cover border border-black/10"
+                        />
+                      )}
+                      <span>{m.colorName}</span>
+                      {isSelected && <Check className="h-3.5 w-3.5 text-[#EF7FA3]" />}
                     </button>
                   );
                 })}
@@ -300,7 +332,7 @@ function ProductDetailContent() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {variantsForColor.map((v) => {
+                {variantsForModel.map((v) => {
                   const outOfStock = v.stock <= 0;
                   const isSelected = v.size === selectedSize;
                   return (
@@ -355,14 +387,12 @@ function ProductDetailContent() {
               <button
                 type="button"
                 onClick={handleAdd}
-                disabled={selectedSize !== "" && isOutOfStock}
+                disabled={isOutOfStock}
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3.5 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] disabled:bg-gray-300 transition-colors cursor-pointer"
               >
                 <ShoppingBag className="h-5 w-5" />
                 <span>
-                  {selectedSize !== "" && isOutOfStock
-                    ? "ناموجود در انبار"
-                    : "افزودن به سبد خرید"}
+                  {isOutOfStock ? "ناموجود در انبار" : "افزودن به سبد خرید"}
                 </span>
               </button>
 

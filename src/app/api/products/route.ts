@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+interface ModelInput {
+  name: string;
+  image: string;
+}
+
 export async function GET() {
   try {
     const products = await prisma.product.findMany({
@@ -42,13 +47,15 @@ export async function POST(req: Request) {
       title,
       categorySlug,
       price,
+      discountAmount,
       shortDesc,
       description,
       material,
       washCare,
       badge,
-      images,
+      models,
       sizes,
+      inStock,
       stock,
     } = body;
 
@@ -62,18 +69,45 @@ export async function POST(req: Request) {
       );
     }
 
-    const selectedSizes: string[] =
-      Array.isArray(sizes) && sizes.length > 0 ? sizes : ["M", "L"];
+    const basePrice = Number(price) || 0;
+    const discount = Math.max(0, Number(discountAmount) || 0);
+    const finalPrice = Math.max(0, basePrice - discount);
+    const originalPrice = discount > 0 ? basePrice : null;
 
-    const imageList: string[] =
-      Array.isArray(images) && images.length > 0
-        ? images
-        : [category.image || "/images/logo.png"];
+    const finalStock = inStock ? Math.max(1, Number(stock) || 1) : 0;
+
+    const selectedSizes: string[] =
+      Array.isArray(sizes) && sizes.length > 0 ? sizes : ["فری‌سایز"];
+
+    const validModels: ModelInput[] =
+      Array.isArray(models) && models.length > 0
+        ? models.map((m: ModelInput, idx: number) => ({
+            name: m.name?.trim() || `مدل ${idx + 1}`,
+            image: m.image || category.image || "/images/logo.png",
+          }))
+        : [
+            {
+              name: "مدل اصلی",
+              image: category.image || "/images/logo.png",
+            },
+          ];
+
+    // ساخت ترکیبات مدل × سایز
+    const variantsToCreate = validModels.flatMap((m, mIdx) =>
+      selectedSizes.map((sz) => ({
+        colorName: m.name,
+        colorHex: String(mIdx), // نگهداری اندیس تصویر متناظر با هر مدل
+        size: sz,
+        price: finalPrice,
+        originalPrice,
+        stock: finalStock,
+      }))
+    );
 
     const slug = `narmi-${Date.now()}`;
     const created = await prisma.product.create({
       data: {
-        title,
+        title: title.trim(),
         slug,
         shortDesc:
           shortDesc?.trim() ||
@@ -86,19 +120,13 @@ export async function POST(req: Request) {
         badge: badge || null,
         categoryId: category.id,
         images: {
-          create: imageList.map((url, idx) => ({
-            url,
+          create: validModels.map((m, idx) => ({
+            url: m.image,
             order: idx,
           })),
         },
         variants: {
-          create: selectedSizes.map((sz) => ({
-            colorName: "صورتی ملایم",
-            colorHex: "#FBDDE5",
-            size: sz,
-            price: Number(price),
-            stock: Number(stock) || 10,
-          })),
+          create: variantsToCreate,
         },
       },
       include: {
@@ -114,7 +142,6 @@ export async function POST(req: Request) {
   }
 }
 
-// متد جدید: ویرایش محصول در پنل ادمین
 export async function PUT(req: Request) {
   try {
     const body = await req.json();
@@ -123,36 +150,57 @@ export async function PUT(req: Request) {
       title,
       categorySlug,
       price,
+      discountAmount,
       shortDesc,
       description,
       material,
       washCare,
       badge,
-      images,
+      models,
       sizes,
+      inStock,
       stock,
     } = body;
 
     if (!id) {
-      return NextResponse.json({ error: "شناسه محصول الزامی است" }, { status: 400 });
+      return NextResponse.json(
+        { error: "شناسه محصول الزامی است" },
+        { status: 400 }
+      );
     }
 
     const category = await prisma.category.findUnique({
       where: { slug: categorySlug },
     });
     if (!category) {
-      return NextResponse.json({ error: "دسته‌بندی یافت نشد" }, { status: 400 });
+      return NextResponse.json(
+        { error: "دسته‌بندی یافت نشد" },
+        { status: 400 }
+      );
     }
 
+    const basePrice = Number(price) || 0;
+    const discount = Math.max(0, Number(discountAmount) || 0);
+    const finalPrice = Math.max(0, basePrice - discount);
+    const originalPrice = discount > 0 ? basePrice : null;
+    const finalStock = inStock ? Math.max(1, Number(stock) || 1) : 0;
+
     const selectedSizes: string[] =
-      Array.isArray(sizes) && sizes.length > 0 ? sizes : ["M", "L"];
+      Array.isArray(sizes) && sizes.length > 0 ? sizes : ["فری‌سایز"];
 
-    const imageList: string[] =
-      Array.isArray(images) && images.length > 0
-        ? images
-        : [category.image || "/images/logo.png"];
+    const validModels: ModelInput[] =
+      Array.isArray(models) && models.length > 0
+        ? models.map((m: ModelInput, idx: number) => ({
+            name: m.name?.trim() || `مدل ${idx + 1}`,
+            image: m.image || category.image || "/images/logo.png",
+          }))
+        : [
+            {
+              name: "مدل اصلی",
+              image: category.image || "/images/logo.png",
+            },
+          ];
 
-    // پاک کردن تصاویر و واریانت‌های قبلی و جایگزینی با مقادیر ویرایش شده
     await prisma.productImage.deleteMany({ where: { productId: id } });
 
     const oldVariants = await prisma.productVariant.findMany({
@@ -167,6 +215,17 @@ export async function PUT(req: Request) {
     }
     await prisma.productVariant.deleteMany({ where: { productId: id } });
 
+    const variantsToCreate = validModels.flatMap((m, mIdx) =>
+      selectedSizes.map((sz) => ({
+        colorName: m.name,
+        colorHex: String(mIdx),
+        size: sz,
+        price: finalPrice,
+        originalPrice,
+        stock: finalStock,
+      }))
+    );
+
     const updated = await prisma.product.update({
       where: { id },
       data: {
@@ -178,19 +237,13 @@ export async function PUT(req: Request) {
         washCare: washCare || "شستشو با آب ۳۰ درجه",
         badge: badge || null,
         images: {
-          create: imageList.map((url, idx) => ({
-            url,
+          create: validModels.map((m, idx) => ({
+            url: m.image,
             order: idx,
           })),
         },
         variants: {
-          create: selectedSizes.map((sz) => ({
-            colorName: "صورتی ملایم",
-            colorHex: "#FBDDE5",
-            size: sz,
-            price: Number(price),
-            stock: Number(stock) || 10,
-          })),
+          create: variantsToCreate,
         },
       },
       include: {
