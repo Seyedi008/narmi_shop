@@ -35,9 +35,9 @@ export default function RootLayout({
     <html
       lang="fa"
       dir="rtl"
-      className={`${vazirmatn.variable} ${quicksand.variable}`}
+      className={`${vazirmatn.variable} ${quicksand.variable} overflow-x-hidden`}
     >
-      <body className="min-h-screen bg-gradient-to-b from-[#FFF1F3] to-[#FBE3E8] font-sans text-[#5A4A50] antialiased selection:bg-[#EF7FA3] selection:text-white">
+      <body className="min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-[#FFF1F3] to-[#FBE3E8] font-sans text-[#5A4A50] antialiased selection:bg-[#EF7FA3] selection:text-white">
         <CartProvider>
           {children}
           <MiniCartDrawer />

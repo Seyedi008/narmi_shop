@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -23,8 +23,10 @@ export default function Header() {
   const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isCatAccordionOpen, setIsCatAccordionOpen] = useState(true);
+  const [isDesktopCatOpen, setIsDesktopCatOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/categories")
@@ -39,63 +41,119 @@ export default function Header() {
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsDrawerOpen(false);
+      if (e.key === "Escape") {
+        setIsDrawerOpen(false);
+        setIsDesktopCatOpen(false);
+      }
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
+        setIsDesktopCatOpen(false);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
   return (
     <>
       <header
-        className={`sticky top-0 z-40 transition-all duration-300 ${
+        className={`sticky top-0 z-40 w-full transition-all duration-300 ${
           isScrolled
-            ? "bg-[#FFF9F9]/90 backdrop-blur-md shadow-narmi py-3"
-            : "bg-[#FFF9F9]/80 backdrop-blur-sm py-4"
+            ? "bg-[#FFF9F9]/95 backdrop-blur-md shadow-narmi py-3"
+            : "bg-[#FFF9F9]/85 backdrop-blur-sm py-4"
         } border-b border-[#FBDDE5]`}
       >
-        <div className="mx-auto flex w-[94%] max-w-[1440px] items-center justify-between gap-4">
-          {/* سمت راست: لوگوی واقعی سایت */}
+        <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          {/* سمت راست: لوگوی سایت */}
           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
             <img
               src="/images/logo.png"
               alt="لوگوی نرمی شاپ"
-              className="h-11 w-11 rounded-2xl object-cover shadow-narmi transition-transform duration-300 group-hover:scale-105"
+              className="h-10 w-10 rounded-2xl object-cover shadow-narmi transition-transform duration-300 group-hover:scale-105"
             />
             <span
               style={{ fontFamily: "var(--font-quicksand)" }}
-              className="text-xl font-bold tracking-tight text-[#EF7FA3] whitespace-nowrap"
+              className="text-lg sm:text-xl font-bold tracking-tight text-[#EF7FA3] whitespace-nowrap"
             >
               Narmi Shop
             </span>
           </Link>
 
-          {/* وسط: منوی افقی یکپارچه */}
-          <nav className="hidden xl:flex items-center gap-6 text-[14px] font-semibold text-[#5A4A50] whitespace-nowrap">
+          {/* وسط: ۴ گزینه اصلی منوی سایت */}
+          <nav className="hidden lg:flex items-center gap-7 text-[14px] font-semibold text-[#5A4A50] whitespace-nowrap">
+            {/* ۱. خانه */}
             <Link href="/" className="transition-colors hover:text-[#EF7FA3]">
               خانه
             </Link>
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/products?category=${cat.slug}`}
-                className="transition-colors hover:text-[#EF7FA3]"
+
+            {/* ۲. دسته‌بندی محصولات (منوی بازشو) */}
+            <div
+              ref={dropdownRef}
+              className="relative"
+              onMouseEnter={() => setIsDesktopCatOpen(true)}
+              onMouseLeave={() => setIsDesktopCatOpen(false)}
+            >
+              <button
+                type="button"
+                onClick={() => setIsDesktopCatOpen((prev) => !prev)}
+                className="flex items-center gap-1 transition-colors hover:text-[#EF7FA3] cursor-pointer py-2"
               >
-                {cat.name}
-              </Link>
-            ))}
+                <span>دسته‌بندی محصولات</span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    isDesktopCatOpen ? "rotate-180 text-[#EF7FA3]" : ""
+                  }`}
+                />
+              </button>
+
+              {isDesktopCatOpen && (
+                <div className="absolute right-0 top-full pt-1 w-60 z-50">
+                  <div className="rounded-2xl bg-[#FFF9F9] p-2 shadow-xl border border-[#FBDDE5]">
+                    <Link
+                      href="/products"
+                      onClick={() => setIsDesktopCatOpen(false)}
+                      className="block rounded-xl px-4 py-2.5 text-xs font-bold text-[#7A3550] hover:bg-[#FFF1F3] transition-colors border-b border-[#FBDDE5]/60 mb-1"
+                    >
+                      همه محصولات
+                    </Link>
+                    {categories.map((cat) => (
+                      <Link
+                        key={cat.id}
+                        href={`/products?category=${cat.slug}`}
+                        onClick={() => setIsDesktopCatOpen(false)}
+                        className="flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-semibold text-[#5A4A50] hover:bg-[#FBDDE5]/60 hover:text-[#7A3550] transition-colors"
+                      >
+                        <span>{cat.name}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* ۳. راهنمای سایز */}
             <Link
               href="/size-guide"
               className="transition-colors hover:text-[#EF7FA3]"
             >
               راهنمای سایز
             </Link>
+
+            {/* ۴. درباره ما و قوانین */}
             <Link
               href="/about"
               className="transition-colors hover:text-[#EF7FA3]"
@@ -104,8 +162,8 @@ export default function Header() {
             </Link>
           </nav>
 
-          {/* سمت چپ: جستجو، حساب، علاقه‌مندی و سبد خرید */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* سمت چپ: جستجو و آیکون‌ها همراه با تولتیپ نام کنار/زیر موس */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <form
               action="/products"
               className="hidden md:flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus-within:border-[#EF7FA3] transition-colors"
@@ -116,10 +174,11 @@ export default function Header() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="جستجو در محصولات..."
-                className="w-40 lg:w-48 bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
+                className="w-36 xl:w-44 bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
               />
               <button
                 type="submit"
+                title="جستجو"
                 aria-label="جستجو"
                 className="text-[#7A3550] hover:text-[#EF7FA3] transition-colors cursor-pointer"
               >
@@ -127,18 +186,25 @@ export default function Header() {
               </button>
             </form>
 
+            {/* حساب کاربری */}
             <Link
               href="/account"
+              title="حساب کاربری"
               aria-label="حساب کاربری"
-              className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
+              className="group relative hidden sm:flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
             >
               <User className="h-5 w-5" />
+              <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#7A3550] px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100 z-50">
+                حساب کاربری
+              </span>
             </Link>
 
+            {/* علاقه‌مندی‌ها */}
             <Link
               href="/account"
+              title="علاقه‌مندی‌ها"
               aria-label="علاقه‌مندی‌ها"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
+              className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
             >
               <Heart className="h-5 w-5" />
               {wishlist.length > 0 && (
@@ -146,25 +212,35 @@ export default function Header() {
                   {toPersianDigits(wishlist.length)}
                 </span>
               )}
+              <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#7A3550] px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100 z-50">
+                علاقه‌مندی‌ها
+              </span>
             </Link>
 
+            {/* سبد خرید */}
             <button
               type="button"
               onClick={openCart}
+              title="سبد خرید"
               aria-label="سبد خرید"
-              className="relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors cursor-pointer"
+              className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors cursor-pointer"
             >
               <ShoppingBag className="h-5 w-5" />
               <span className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EF7FA3] px-1 text-xs font-bold text-white">
                 {toPersianDigits(totalCount)}
               </span>
+              <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#7A3550] px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100 z-50">
+                سبد خرید
+              </span>
             </button>
 
+            {/* دکمه منو برای موبایل و تبلت */}
             <button
               type="button"
               onClick={() => setIsDrawerOpen(true)}
+              title="منو"
               aria-label="باز کردن منو"
-              className="flex xl:hidden h-10 items-center gap-1.5 rounded-xl bg-[#FBDDE5]/70 px-3 text-sm font-semibold text-[#7A3550] hover:bg-[#FBDDE5] transition-colors cursor-pointer"
+              className="flex lg:hidden h-10 items-center gap-1.5 rounded-xl bg-[#FBDDE5]/70 px-3 text-sm font-semibold text-[#7A3550] hover:bg-[#FBDDE5] transition-colors cursor-pointer"
             >
               <Menu className="h-5 w-5" />
               <span className="hidden sm:inline">منو</span>
@@ -235,6 +311,15 @@ export default function Header() {
                   </button>
                   {isCatAccordionOpen && (
                     <ul className="mt-1.5 space-y-1 pr-4 border-r-2 border-[#FBDDE5]">
+                      <li>
+                        <Link
+                          href="/products"
+                          onClick={() => setIsDrawerOpen(false)}
+                          className="block rounded-lg px-3 py-2 text-sm font-bold text-[#7A3550] hover:bg-[#FBDDE5]/50"
+                        >
+                          همه محصولات
+                        </Link>
+                      </li>
                       {categories.map((cat) => (
                         <li key={cat.id}>
                           <Link
@@ -256,7 +341,7 @@ export default function Header() {
                     onClick={() => setIsDrawerOpen(false)}
                     className="block rounded-xl px-3 py-2.5 hover:bg-[#FFF1F3] text-[#5A4A50]"
                   >
-                    راهنمای سایز و پشتیبانی
+                    راهنمای سایز
                   </Link>
                 </li>
                 <li>
@@ -265,7 +350,7 @@ export default function Header() {
                     onClick={() => setIsDrawerOpen(false)}
                     className="block rounded-xl px-3 py-2.5 hover:bg-[#FFF1F3] text-[#5A4A50]"
                   >
-                    درباره ما و قوانین ارسال و تعویض
+                    درباره ما و قوانین
                   </Link>
                 </li>
               </ul>
