@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   HelpCircle,
   MessageCircle,
@@ -17,43 +17,66 @@ import { STORE_CONFIG } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import { toPersianDigits } from "@/lib/utils";
 
-const FAQS = [
+interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+const DEFAULT_FAQS: FaqItem[] = [
   {
-    q: "ارسال سفارش‌ها چقدر زمان می‌برد؟",
-    a: "سفارش‌های ثبت‌شده معمولاً طی ۱ تا ۲ روز کاری آماده‌سازی و تحویل پست یا تیپاکس می‌شوند. برای تهران تحویل ۲ تا ۳ روز و برای سایر شهرها ۳ تا ۵ روز کاری زمان می‌برد.",
+    id: "def-1",
+    question: "ارسال سفارش‌ها چقدر زمان می‌برد؟",
+    answer:
+      "سفارش‌های ثبت‌شده معمولاً طی ۱ تا ۲ روز کاری آماده‌سازی و تحویل پست یا تیپاکس می‌شوند. برای تهران تحویل ۲ تا ۳ روز و برای سایر شهرها ۳ تا ۵ روز کاری زمان می‌برد.",
   },
   {
-    q: "شرایط تعویض سایز در نرمی‌شاپ چیست؟",
-    a: "تا ۴۸ ساعت پس از تحویل بسته، در صورت عدم استفاده و حفظ برچسب و بسته‌بندی اولیه، امکان تعویض سایز با هماهنگی پشتیبانی وجود دارد.",
+    id: "def-2",
+    question: "شرایط تعویض سایز در نرمی‌شاپ چیست؟",
+    answer:
+      "تا ۴۸ ساعت پس از تحویل بسته، در صورت عدم استفاده و حفظ برچسب و بسته‌بندی اولیه، امکان تعویض سایز با هماهنگی پشتیبانی وجود دارد.",
   },
   {
-    q: "هزینه ارسال به چه صورت محاسبه می‌شود؟",
-    a: "هزینه ارسال ثابت بوده و برای خریدهای بالای سقف ارسال رایگان فروشگاه، ارسال به‌صورت کاملاً رایگان انجام خواهد شد.",
+    id: "def-3",
+    question: "هزینه ارسال به چه صورت محاسبه می‌شود؟",
+    answer:
+      "هزینه ارسال ثابت بوده و برای خریدهای بالای سقف ارسال رایگان فروشگاه، ارسال به‌صورت کاملاً رایگان انجام خواهد شد.",
   },
   {
-    q: "چگونه می‌توانم سفارش خود را پیگیری کنم؟",
-    a: "پس از تحویل بسته به پست، کد رهگیری پستی در داشبورد حساب کاربری شما (بخش سفارشات > جاری) قرار می‌گیرد.",
+    id: "def-4",
+    question: "چگونه می‌توانم سفارش خود را پیگیری کنم؟",
+    answer:
+      "پس از تحویل بسته به پست، کد رهگیری پستی در داشبورد حساب کاربری شما (بخش سفارشات > جاری) قرار می‌گیرد.",
   },
 ];
 
 export default function AboutPage() {
   const { showToast } = useCart();
 
+  const [faqs, setFaqs] = useState<FaqItem[]>(DEFAULT_FAQS);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // فرم پشتیبانی
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactMsg, setContactMsg] = useState("");
 
-  // فرم گزارش خطا
   const [bugName, setBugName] = useState("");
   const [bugMsg, setBugMsg] = useState("");
 
-  // فرم امتیاز به نرمی‌شاپ
   const [rateName, setRateName] = useState("");
   const [rateStars, setRateStars] = useState(5);
   const [rateMsg, setRateMsg] = useState("");
+
+  useEffect(() => {
+    fetch("/api/faqs")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setFaqs(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const submitTicket = async (
     payload: {
@@ -89,7 +112,6 @@ export default function AboutPage() {
       <Header />
 
       <main className="flex-1 mx-auto w-[94%] max-w-4xl py-10 space-y-8">
-        {/* معرفی کوتاه و قوانین */}
         <section className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-3">
           <div className="flex items-center gap-2 text-[#7A3550]">
             <ShieldCheck className="h-6 w-6 text-[#EF7FA3]" />
@@ -103,7 +125,6 @@ export default function AboutPage() {
           </p>
         </section>
 
-        {/* ۱. پرسش‌های متداول */}
         <section
           id="faq"
           className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"
@@ -114,11 +135,11 @@ export default function AboutPage() {
           </h2>
 
           <div className="space-y-2.5">
-            {FAQS.map((item, idx) => {
+            {faqs.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
                 <div
-                  key={idx}
+                  key={item.id}
                   className="rounded-2xl bg-[#FFF1F3] border border-[#FBDDE5] overflow-hidden"
                 >
                   <button
@@ -126,7 +147,7 @@ export default function AboutPage() {
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
                     className="flex w-full items-center justify-between px-4 py-3.5 text-right text-sm font-bold text-[#7A3550] cursor-pointer"
                   >
-                    <span>{item.q}</span>
+                    <span>{item.question}</span>
                     <ChevronDown
                       className={`h-4 w-4 shrink-0 transition-transform ${
                         isOpen ? "rotate-180 text-[#EF7FA3]" : ""
@@ -134,8 +155,8 @@ export default function AboutPage() {
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-4 pb-4 text-xs leading-7 text-[#5A4A50]">
-                      {item.a}
+                    <div className="px-4 pb-4 text-xs leading-7 text-[#5A4A50] whitespace-pre-line">
+                      {item.answer}
                     </div>
                   )}
                 </div>
@@ -144,7 +165,6 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* ۲. پشتیبانی و تماس با ما */}
         <section
           id="support"
           className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"
@@ -222,7 +242,6 @@ export default function AboutPage() {
           </form>
         </section>
 
-        {/* ۳. گزارش خطا */}
         <section
           id="bug-report"
           className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"
@@ -274,7 +293,6 @@ export default function AboutPage() {
           </form>
         </section>
 
-        {/* ۴. امتیاز به نرمی‌شاپ */}
         <section
           id="rate-us"
           className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"

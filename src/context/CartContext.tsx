@@ -1,33 +1,34 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { PRODUCTS, STORE_CONFIG, ProductItem, ProductVariantItem } from "@/data/mockData";
+import { ProductItem } from "@/data/mockData";
 
 export interface CartItem {
+  productId: string;
   variantId: string;
-  product: ProductItem;
-  variant: ProductVariantItem;
+  title: string;
+  slug: string;
+  image: string;
+  colorName: string;
+  size: string;
+  price: number;
   quantity: number;
+  stock: number;
 }
 
 interface CartContextType {
   items: CartItem[];
   wishlist: string[];
-  isCartOpen: boolean;
-  discountCode: string;
-  discountAmount: number;
-  subtotal: number;
-  shippingCost: number;
-  total: number;
+  isOpen: boolean;
   totalCount: number;
+  subtotal: number;
   openCart: () => void;
   closeCart: () => void;
-  addToCart: (product: ProductItem, variantId: string, qty?: number) => void;
-  updateQuantity: (variantId: string, delta: number) => void;
-  removeItem: (variantId: string) => void;
-  applyDiscount: (code: string) => boolean;
-  toggleWishlist: (productId: string) => void;
+  addToCart: (product: ProductItem, variantId: string, qty?: number) => Promise<void>;
+  removeFromCart: (variantId: string) => void;
+  updateQuantity: (variantId: string, qty: number) => void;
   clearCart: () => void;
+  toggleWishlist: (productId: string) => void;
   showToast: (msg: string) => void;
 }
 
@@ -36,12 +37,9 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
-  const [isCartOpen, setIsCartOpen] = useState(false);
-  const [discountCode, setDiscountCode] = useState("");
-  const [discountPct, setDiscountPct] = useState(0);
+  const [isOpen, setIsOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  // بارگذاری اولیه از localStorage
   useEffect(() => {
     try {
       const savedCart = localStorage.getItem("narmi_cart");
@@ -49,11 +47,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (savedCart) setItems(JSON.parse(savedCart));
       if (savedWish) setWishlist(JSON.parse(savedWish));
     } catch {
-      // ignore storage errors
+      // ignore
     }
   }, []);
 
-  // ذخیره خودکار در localStorage
   useEffect(() => {
     try {
       localStorage.setItem("narmi_cart", JSON.stringify(items));
@@ -72,114 +69,124 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? null : prev));
+    }, 3000);
   };
 
-  const addToCart = (product: ProductItem, variantId: string, qty = 1) => {
+  const openCart = () => setIsOpen(true);
+  const closeCart = () => setIsOpen(false);
+
+  const addToCart = async (
+    product: ProductItem,
+    variantId: string,
+    qty = 1
+  ) => {
+    try {
+      const authRes = await fetch("/api/auth");
+      const authData = authRes.ok ? await authRes.json() : null;
+      if (!authData?.user) {
+        showToast("لطفاً ابتدا وارد حساب کاربری خود شوید 💕");
+        window.location.href = "/account?tab=login";
+        return;
+      }
+    } catch {
+      showToast("لطفاً ابتدا وارد حساب کاربری خود شوید 💕");
+      window.location.href = "/account?tab=login";
+      return;
+    }
+
     const variant = product.variants.find((v) => v.id === variantId);
-    if (!variant) return;
+    if (!variant || variant.stock <= 0) {
+      showToast("این محصول در حال حاضر ناموجود است");
+      return;
+    }
 
     setItems((prev) => {
-      const existing = prev.find((item) => item.variantId === variantId);
+      const existing = prev.find((it) => it.variantId === variantId);
       if (existing) {
-        return prev.map((item) =>
-          item.variantId === variantId
-            ? { ...item, quantity: Math.min(item.quantity + qty, variant.stock) }
-            : item
+        const nextQty = Math.min(variant.stock, existing.quantity + qty);
+        return prev.map((it) =>
+          it.variantId === variantId ? { ...it, quantity: nextQty } : it
         );
       }
-      return [...prev, { variantId, product, variant, quantity: qty }];
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          variantId,
+          title: product.title,
+          slug: product.slug,
+          image: product.images[0] || "/images/logo.png",
+          colorName: variant.colorName,
+          size: variant.size,
+          price: variant.price,
+          quantity: Math.min(variant.stock, qty),
+          stock: variant.stock,
+        },
+      ];
     });
 
-    showToast(`«${product.title}» به سبد خرید اضافه شد 💕`);
-    setIsCartOpen(true);
+    showToast("به سبد خرید اضافه شد 🛍️");
+    setIsOpen(true);
   };
 
-  const updateQuantity = (variantId: string, delta: number) => {
+  const removeFromCart = (variantId: string) => {
+    setItems((prev) => prev.filter((it) => it.variantId !== variantId));
+  };
+
+  const updateQuantity = (variantId: string, qty: number) => {
+    if (qty <= 0) {
+      removeFromCart(variantId);
+      return;
+    }
     setItems((prev) =>
-      prev
-        .map((item) => {
-          if (item.variantId !== variantId) return item;
-          const nextQty = item.quantity + delta;
-          if (nextQty <= 0) return null;
-          return { ...item, quantity: Math.min(nextQty, item.variant.stock) };
-        })
-        .filter(Boolean) as CartItem[]
+      prev.map((it) =>
+        it.variantId === variantId
+          ? { ...it, quantity: Math.min(it.stock, qty) }
+          : it
+      )
     );
   };
 
-  const removeItem = (variantId: string) => {
-    setItems((prev) => prev.filter((item) => item.variantId !== variantId));
-    showToast("کالا از سبد خرید حذف شد");
-  };
-
-  const applyDiscount = (code: string): boolean => {
-    const normalized = code.trim().toUpperCase();
-    if (normalized === "NARMI10" || normalized === "WELCOME") {
-      setDiscountCode(normalized);
-      setDiscountPct(STORE_CONFIG.firstOrderDiscountPct);
-      showToast(`کد تخفیف ${STORE_CONFIG.firstOrderDiscountPct}٪ با موفقیت اعمال شد ✨`);
-      return true;
-    }
-    showToast("کد تخفیف وارد شده معتبر نیست");
-    return false;
-  };
+  const clearCart = () => setItems([]);
 
   const toggleWishlist = (productId: string) => {
     setWishlist((prev) => {
       const exists = prev.includes(productId);
-      const next = exists ? prev.filter((id) => id !== productId) : [...prev, productId];
-      showToast(exists ? "از علاقه‌مندی‌ها حذف شد" : "به علاقه‌مندی‌ها اضافه شد ❤️");
-      return next;
+      if (exists) {
+        showToast("از لیست علاقه‌مندی‌ها حذف شد");
+        return prev.filter((id) => id !== productId);
+      }
+      showToast("به علاقه‌مندی‌ها اضافه شد 💕");
+      return [...prev, productId];
     });
   };
 
-  const clearCart = () => {
-    setItems([]);
-    setDiscountCode("");
-    setDiscountPct(0);
-  };
-
-  const subtotal = items.reduce(
-    (sum, item) => sum + item.variant.price * item.quantity,
-    0
-  );
-  const discountAmount = Math.round((subtotal * discountPct) / 100);
-  const shippingCost =
-    subtotal === 0 || subtotal >= STORE_CONFIG.freeShippingThreshold
-      ? 0
-      : STORE_CONFIG.shippingCost;
-  const total = Math.max(0, subtotal - discountAmount + shippingCost);
-  const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const totalCount = items.reduce((sum, it) => sum + it.quantity, 0);
+  const subtotal = items.reduce((sum, it) => sum + it.price * it.quantity, 0);
 
   return (
     <CartContext.Provider
       value={{
         items,
         wishlist,
-        isCartOpen,
-        discountCode,
-        discountAmount,
-        subtotal,
-        shippingCost,
-        total,
+        isOpen,
         totalCount,
-        openCart: () => setIsCartOpen(true),
-        closeCart: () => setIsCartOpen(false),
+        subtotal,
+        openCart,
+        closeCart,
         addToCart,
+        removeFromCart,
         updateQuantity,
-        removeItem,
-        applyDiscount,
-        toggleWishlist,
         clearCart,
+        toggleWishlist,
         showToast,
       }}
     >
       {children}
-
-      {/* اعلان Toast سراسری */}
       {toastMsg && (
-        <div className="fixed bottom-5 left-5 z-[60] rounded-2xl bg-[#7A3550] px-5 py-3.5 text-sm font-semibold text-white shadow-xl transition-all">
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] rounded-2xl bg-[#7A3550] px-5 py-3 text-xs font-bold text-white shadow-2xl border border-[#FBDDE5]/40 whitespace-nowrap">
           {toastMsg}
         </div>
       )}
@@ -189,20 +196,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
 export function useCart() {
   const ctx = useContext(CartContext);
-  if (!ctx) throw new Error("useCart must be used inside CartProvider");
+  if (!ctx) throw new Error("useCart must be used within CartProvider");
   return ctx;
 }
-
-export interface OrderRecord {
-  id: string;
-  date: string;
-  customerName: string;
-  phone: string;
-  city: string;
-  address: string;
-  items: CartItem[];
-  total: number;
-  status: "ثبت سفارش" | "در حال آماده سازی" | "تحویل به پست" | "تحویل شده";
-  trackingCode?: string;
-}
-

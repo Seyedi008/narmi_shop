@@ -22,6 +22,8 @@ import {
   Eye,
   EyeOff,
   Star,
+  HelpCircle,
+  Bug,
 } from "lucide-react";
 import {
   CATEGORIES,
@@ -38,11 +40,23 @@ interface ModelFormItem {
 }
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  registered: { label: "ثبت شده", color: "bg-amber-100 text-amber-800" },
-  preparing: { label: "در حال آماده‌سازی", color: "bg-blue-100 text-blue-800" },
+  registered: {
+    label: "ثبت اولیه سفارش",
+    color: "bg-amber-100 text-amber-800",
+  },
+  preparing: { label: "درحال بسته بندی", color: "bg-blue-100 text-blue-800" },
   shipped: { label: "تحویل به پست", color: "bg-purple-100 text-purple-800" },
-  delivered: { label: "تحویل شده", color: "bg-[#E3F4E8] text-[#2E8B57]" },
+  delivered: {
+    label: "تحویل مشتری داده شد",
+    color: "bg-[#E3F4E8] text-[#2E8B57]",
+  },
   cancelled: { label: "لغو شده", color: "bg-rose-100 text-rose-700" },
+};
+
+const TICKET_TYPE_LABELS: Record<string, { label: string; color: string }> = {
+  contact: { label: "پشتیبانی / تماس", color: "bg-blue-100 text-blue-800" },
+  bug: { label: "گزارش خطا", color: "bg-rose-100 text-rose-700" },
+  rating: { label: "امتیاز به فروشگاه", color: "bg-amber-100 text-amber-800" },
 };
 
 export default function AdminPage() {
@@ -54,7 +68,13 @@ export default function AdminPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<
-    "dashboard" | "products" | "reviews" | "orders" | "settings"
+    | "dashboard"
+    | "products"
+    | "reviews"
+    | "tickets"
+    | "faqs"
+    | "orders"
+    | "settings"
   >("dashboard");
 
   // دسته‌بندی‌ها
@@ -73,7 +93,9 @@ export default function AdminPage() {
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState(CATEGORIES[0].slug);
   const [newPrice, setNewPrice] = useState("490000");
-  const [discountType, setDiscountType] = useState<"amount" | "percent">("amount");
+  const [discountType, setDiscountType] = useState<"amount" | "percent">(
+    "amount"
+  );
   const [discountValue, setDiscountValue] = useState("0");
   const [newDescription, setNewDescription] = useState("");
   const [inStock, setInStock] = useState(true);
@@ -83,14 +105,26 @@ export default function AdminPage() {
   const [models, setModels] = useState<ModelFormItem[]>([
     { name: "", image: "" },
   ]);
-  const [uploadingModelIdx, setUploadingModelIdx] = useState<number | null>(null);
+  const [uploadingModelIdx, setUploadingModelIdx] = useState<number | null>(
+    null
+  );
 
-  // نظرات و پرسش‌وپاسخ
+  // نظرات و پرسش‌وپاسخ محصول
   const [reviews, setReviews] = useState<any[]>([]);
   const [questions, setQuestions] = useState<any[]>([]);
   const [editingRevId, setEditingRevId] = useState<string | null>(null);
   const [editRevText, setEditRevText] = useState("");
   const [editRevReply, setEditRevReply] = useState("");
+
+  // پیام‌های پشتیبانی، گزارش خطا و امتیازها
+  const [tickets, setTickets] = useState<any[]>([]);
+
+  // پرسش‌های متداول (FAQ)
+  const [faqs, setFaqs] = useState<any[]>([]);
+  const [editingFaqId, setEditingFaqId] = useState<string | null>(null);
+  const [faqQuestion, setFaqQuestion] = useState("");
+  const [faqAnswer, setFaqAnswer] = useState("");
+  const [faqOrder, setFaqOrder] = useState("0");
 
   // سفارش‌ها و تنظیمات
   const [orders, setOrders] = useState<any[]>([]);
@@ -151,13 +185,24 @@ export default function AdminPage() {
 
   const loadAdminData = async () => {
     try {
-      const [prodRes, catRes, ordRes, setRes, revRes, qRes] = await Promise.all([
+      const [
+        prodRes,
+        catRes,
+        ordRes,
+        setRes,
+        revRes,
+        qRes,
+        ticketRes,
+        faqRes,
+      ] = await Promise.all([
         fetch("/api/products"),
         fetch("/api/categories"),
         fetch("/api/orders"),
         fetch("/api/settings"),
         fetch("/api/reviews?admin=1"),
         fetch("/api/questions?admin=1"),
+        fetch("/api/support"),
+        fetch("/api/faqs"),
       ]);
 
       if (prodRes.ok) setProductList(await prodRes.json());
@@ -171,6 +216,8 @@ export default function AdminPage() {
       if (ordRes.ok) setOrders(await ordRes.json());
       if (revRes.ok) setReviews(await revRes.json());
       if (qRes.ok) setQuestions(await qRes.json());
+      if (ticketRes.ok) setTickets(await ticketRes.json());
+      if (faqRes.ok) setFaqs(await faqRes.json());
       if (setRes.ok) {
         const st = await setRes.json();
         if (st) {
@@ -342,7 +389,9 @@ export default function AdminPage() {
       image: prod.images[idx] || prod.images[0] || "",
     }));
     setModelCount(loadedModels.length || 1);
-    setModels(loadedModels.length > 0 ? loadedModels : [{ name: "", image: "" }]);
+    setModels(
+      loadedModels.length > 0 ? loadedModels : [{ name: "", image: "" }]
+    );
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -430,7 +479,7 @@ export default function AdminPage() {
     }
   };
 
-  // --- مدیریت پرسش‌ها ---
+  // --- مدیریت پرسش‌های محصول ---
   const handleSaveQuestionAnswer = async (id: string, answer: string) => {
     const res = await fetch("/api/questions", {
       method: "PATCH",
@@ -449,6 +498,64 @@ export default function AdminPage() {
     if (res.ok) {
       await loadAdminData();
       showToast("پرسش حذف شد");
+    }
+  };
+
+  // --- مدیریت پیام‌های پشتیبانی و گزارش خطا ---
+  const handleDeleteTicket = async (id: string) => {
+    if (!window.confirm("آیا از حذف این پیام مطمئن هستید؟")) return;
+    const res = await fetch(`/api/support?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setTickets((prev) => prev.filter((t) => t.id !== id));
+      showToast("پیام حذف شد");
+    }
+  };
+
+  // --- مدیریت پرسش‌های متداول (FAQ) ---
+  const resetFaqForm = () => {
+    setEditingFaqId(null);
+    setFaqQuestion("");
+    setFaqAnswer("");
+    setFaqOrder("0");
+  };
+
+  const handleSaveFaq = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!faqQuestion.trim() || !faqAnswer.trim()) {
+      showToast("لطفاً متن سوال و پاسخ را وارد کنید");
+      return;
+    }
+
+    const isEditing = Boolean(editingFaqId);
+    const res = await fetch("/api/faqs", {
+      method: isEditing ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(isEditing ? { id: editingFaqId } : {}),
+        question: faqQuestion.trim(),
+        answer: faqAnswer.trim(),
+        order: Number(faqOrder) || 0,
+      }),
+    });
+
+    if (res.ok) {
+      resetFaqForm();
+      await loadAdminData();
+      showToast(
+        isEditing ? "پرسش متداول ویرایش شد ✅" : "پرسش متداول اضافه شد 🌸"
+      );
+    } else {
+      showToast("خطا در ذخیره پرسش متداول");
+    }
+  };
+
+  const handleDeleteFaq = async (id: string) => {
+    if (!window.confirm("آیا از حذف این پرسش متداول مطمئن هستید؟")) return;
+    const res = await fetch(`/api/faqs?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      if (editingFaqId === id) resetFaqForm();
+      setFaqs((prev) => prev.filter((f) => f.id !== id));
+      showToast("پرسش متداول حذف شد");
     }
   };
 
@@ -529,7 +636,6 @@ export default function AdminPage() {
     .filter((o) => o.status !== "cancelled")
     .reduce((sum, o) => sum + o.total, 0);
 
-  // پیش‌نمایش تخفیف دوتایی
   const previewBase = Math.max(0, Number(newPrice) || 0);
   const previewVal = Math.max(0, Number(discountValue) || 0);
   const previewDiscountAmount =
@@ -619,6 +725,34 @@ export default function AdminPage() {
 
             <button
               type="button"
+              onClick={() => setActiveTab("tickets")}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
+                activeTab === "tickets"
+                  ? "bg-[#EF7FA3] text-white"
+                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+              }`}
+            >
+              <Bug className="h-5 w-5" />
+              <span>
+                پشتیبانی و خطاها ({toPersianDigits(tickets.length)})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("faqs")}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
+                activeTab === "faqs"
+                  ? "bg-[#EF7FA3] text-white"
+                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+              }`}
+            >
+              <HelpCircle className="h-5 w-5" />
+              <span>پرسش‌های متداول ({toPersianDigits(faqs.length)})</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("orders")}
               className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
                 activeTab === "orders"
@@ -648,10 +782,10 @@ export default function AdminPage() {
         <main className="lg:col-span-9 space-y-6">
           {/* داشبورد */}
           {activeTab === "dashboard" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
                 <p className="text-xs text-[#75646B]">فروش کل</p>
-                <p className="mt-2 text-2xl font-bold text-[#7A3550]">
+                <p className="mt-2 text-xl font-bold text-[#7A3550]">
                   {formatPrice(totalSales)}
                 </p>
               </div>
@@ -667,13 +801,18 @@ export default function AdminPage() {
                   {toPersianDigits(reviews.length)}
                 </p>
               </div>
+              <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
+                <p className="text-xs text-[#75646B]">پیام‌ها و گزارش خطا</p>
+                <p className="mt-2 text-2xl font-bold text-[#7A3550]">
+                  {toPersianDigits(tickets.length)}
+                </p>
+              </div>
             </div>
           )}
 
           {/* محصولات و دسته‌بندی‌ها */}
           {activeTab === "products" && (
             <div className="space-y-6">
-              {/* دسته‌بندی‌ها */}
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-[#7A3550] flex items-center gap-2">
@@ -788,7 +927,6 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* فرم ساده‌شده محصول + تخفیف دوتایی */}
               <form
                 onSubmit={handleSaveProduct}
                 className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5"
@@ -857,7 +995,6 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* لیست مدل‌ها */}
                 <div className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-2.5">
                   <p className="text-xs font-bold text-[#7A3550]">
                     مشخصات هر مدل ({toPersianDigits(modelCount)} مورد):
@@ -912,7 +1049,6 @@ export default function AdminPage() {
                   ))}
                 </div>
 
-                {/* قیمت، تخفیف دوحالته (مبلغی / درصدی) و موجودی */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
@@ -1009,7 +1145,6 @@ export default function AdminPage() {
                   )}
                 </div>
 
-                {/* تک فیلد توضیحات محصول */}
                 <div>
                   <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
                     توضیحات محصول
@@ -1023,7 +1158,6 @@ export default function AdminPage() {
                   />
                 </div>
 
-                {/* سایزها */}
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-bold text-[#7A3550]">سایزهای فعال:</span>
                   {["S", "M", "L", "XL", "فری‌سایز"].map((sz) => (
@@ -1056,7 +1190,6 @@ export default function AdminPage() {
                 </button>
               </form>
 
-              {/* جدول محصولات */}
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] overflow-x-auto">
                 <table className="w-full text-right text-xs">
                   <thead className="border-b border-[#FBDDE5] text-[#7A3550]">
@@ -1135,10 +1268,9 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* تب جدید: مدیریت نظرات و پرسش‌وپاسخ */}
+          {/* نظرات و پرسش‌های محصول */}
           {activeTab === "reviews" && (
             <div className="space-y-8">
-              {/* نظرات کاربران */}
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
                 <h2 className="text-base font-bold text-[#7A3550]">
                   مدیریت نظرات کاربران ({toPersianDigits(reviews.length)})
@@ -1199,7 +1331,6 @@ export default function AdminPage() {
                                 setEditRevReply(rev.adminReply || "");
                               }}
                               className="rounded-lg bg-white p-1.5 text-blue-600 cursor-pointer"
-                              title="ویرایش و پاسخ"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -1207,7 +1338,6 @@ export default function AdminPage() {
                               type="button"
                               onClick={() => handleDeleteReview(rev.id)}
                               className="rounded-lg bg-white p-1.5 text-rose-500 cursor-pointer"
-                              title="حذف کامل"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1220,14 +1350,13 @@ export default function AdminPage() {
                               rows={2}
                               value={editRevText}
                               onChange={(e) => setEditRevText(e.target.value)}
-                              placeholder="ویرایش متن نظر..."
                               className="w-full rounded-xl bg-white p-2.5 text-xs border border-[#FBDDE5]"
                             />
                             <input
                               type="text"
                               value={editRevReply}
                               onChange={(e) => setEditRevReply(e.target.value)}
-                              placeholder="پاسخ مدیر فروشگاه به این نظر..."
+                              placeholder="پاسخ مدیر فروشگاه..."
                               className="w-full rounded-xl bg-white p-2.5 text-xs border border-[#FBDDE5]"
                             />
                             <div className="flex gap-2">
@@ -1272,7 +1401,6 @@ export default function AdminPage() {
                 )}
               </div>
 
-              {/* مدیریت پرسش و پاسخ */}
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
                 <h2 className="text-base font-bold text-[#7A3550]">
                   مدیریت پرسش و پاسخ‌ها ({toPersianDigits(questions.length)})
@@ -1309,7 +1437,7 @@ export default function AdminPage() {
                           onBlur={(e) =>
                             handleSaveQuestionAnswer(q.id, e.target.value)
                           }
-                          placeholder="پاسخ خود را بنویسید و بیرون کادر کلیک کنید تا ذخیره شود..."
+                          placeholder="پاسخ خود را بنویسید و بیرون کادر کلیک کنید..."
                           className="w-full rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
                         />
                       </div>
@@ -1320,58 +1448,260 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* سفارش‌ها */}
-          {activeTab === "orders" && (
-            <div className="space-y-4">
-              {orders.map((order) => (
-                <div
-                  key={order.id}
-                  className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4"
+          {/* تب جدید: پیام‌های پشتیبانی، گزارش خطا و امتیازها */}
+          {activeTab === "tickets" && (
+            <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
+              <h2 className="text-base font-bold text-[#7A3550]">
+                پیام‌های پشتیبانی، گزارش خطا و امتیازها (
+                {toPersianDigits(tickets.length)})
+              </h2>
+              {tickets.length === 0 ? (
+                <p className="text-xs text-[#75646B]">
+                  هنوز پیامی ثبت نشده است.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {tickets.map((t) => {
+                    const meta = TICKET_TYPE_LABELS[t.type] || {
+                      label: t.type,
+                      color: "bg-gray-100 text-gray-700",
+                    };
+                    return (
+                      <div
+                        key={t.id}
+                        className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5] space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${meta.color}`}
+                            >
+                              {meta.label}
+                            </span>
+                            <span className="text-xs font-bold text-[#7A3550]">
+                              {t.name}
+                            </span>
+                            {t.phone && (
+                              <span className="text-xs text-[#75646B]" dir="ltr">
+                                ({toPersianDigits(t.phone)})
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {t.rating && (
+                              <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[#5A4A50]">
+                                <Star className="h-3.5 w-3.5 fill-[#F2B84B] text-[#F2B84B]" />
+                                {toPersianDigits(t.rating)} از ۵
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTicket(t.id)}
+                              className="rounded-lg bg-white p-1.5 text-rose-500 cursor-pointer"
+                              title="حذف پیام"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-xs leading-6 text-[#5A4A50] whitespace-pre-line">
+                          {t.message}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* تب جدید: مدیریت پرسش‌های متداول (FAQ) */}
+          {activeTab === "faqs" && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleSaveFaq}
+                className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-[#7A3550] flex items-center gap-2">
+                    <HelpCircle className="h-5 w-5 text-[#EF7FA3]" />
+                    <span>
+                      {editingFaqId
+                        ? "ویرایش پرسش متداول"
+                        : "افزودن پرسش متداول جدید"}
+                    </span>
+                  </h2>
+                  {editingFaqId && (
+                    <button
+                      type="button"
+                      onClick={resetFaqForm}
+                      className="text-xs font-bold text-rose-600 cursor-pointer"
+                    >
+                      انصراف
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <input
+                    type="text"
+                    value={faqQuestion}
+                    onChange={(e) => setFaqQuestion(e.target.value)}
+                    placeholder="متن پرسش *"
+                    className="sm:col-span-3 rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+                  />
+                  <input
+                    type="number"
+                    value={faqOrder}
+                    onChange={(e) => setFaqOrder(e.target.value)}
+                    placeholder="ترتیب نمایش (۰، ۱، ۲...)"
+                    className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+                  />
+                </div>
+                <textarea
+                  rows={3}
+                  value={faqAnswer}
+                  onChange={(e) => setFaqAnswer(e.target.value)}
+                  placeholder="متن پاسخ کامل *"
+                  className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#EF7FA3] px-6 py-2.5 text-xs font-bold text-white cursor-pointer"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <h3 className="text-base font-bold text-[#7A3550]">
-                        {order.orderNumber} — {order.customerName}
-                      </h3>
-                      <p className="text-xs text-[#75646B]">
-                        {toPersianDigits(order.phone)} |{" "}
-                        {formatPrice(order.total)}
+                  {editingFaqId ? "ذخیره تغییرات ✅" : "+ ثبت پرسش متداول"}
+                </button>
+              </form>
+
+              <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-3">
+                <h3 className="text-sm font-bold text-[#7A3550]">
+                  لیست پرسش‌های متداول فعلی ({toPersianDigits(faqs.length)})
+                </h3>
+                {faqs.length === 0 ? (
+                  <p className="text-xs text-[#75646B]">
+                    هنوز پرسش متداولی ثبت نشده است (فعلاً ۴ سوال پیش‌فرض در سایت
+                    نمایش داده می‌شود).
+                  </p>
+                ) : (
+                  faqs.map((f) => (
+                    <div
+                      key={f.id}
+                      className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5] space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-xs font-bold text-[#7A3550]">
+                          {f.question}
+                        </p>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingFaqId(f.id);
+                              setFaqQuestion(f.question);
+                              setFaqAnswer(f.answer);
+                              setFaqOrder(String(f.order || 0));
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                            className="rounded-lg bg-white p-1.5 text-blue-600 cursor-pointer"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteFaq(f.id)}
+                            className="rounded-lg bg-white p-1.5 text-rose-500 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-xs leading-6 text-[#5A4A50]">
+                        {f.answer}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <select
-                        value={order.status}
-                        onChange={(e) =>
-                          handleUpdateOrder(order.id, "status", e.target.value)
-                        }
-                        className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-bold border border-[#FBDDE5]"
-                      >
-                        <option value="registered">ثبت شده</option>
-                        <option value="preparing">در حال آماده‌سازی</option>
-                        <option value="shipped">تحویل به پست</option>
-                        <option value="delivered">تحویل شده</option>
-                        <option value="cancelled">لغو شده</option>
-                      </select>
-                      <div className="flex items-center gap-1 rounded-xl bg-[#FFF1F3] px-3 py-1.5 border border-[#FBDDE5]">
-                        <Truck className="h-4 w-4 text-[#EF7FA3]" />
-                        <input
-                          type="text"
-                          defaultValue={order.trackingCode || ""}
-                          onBlur={(e) =>
-                            handleUpdateOrder(
-                              order.id,
-                              "trackingCode",
-                              e.target.value
-                            )
-                          }
-                          placeholder="کد رهگیری..."
-                          className="w-28 bg-transparent text-xs focus:outline-none"
-                        />
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* سفارش‌ها با ۵ مرحله جدید */}
+          {activeTab === "orders" && (
+            <div className="space-y-4">
+              {orders.length === 0 ? (
+                <div className="rounded-[24px] bg-[#FFF9F9] p-8 text-center text-xs text-[#75646B] border border-[#FBDDE5]">
+                  هنوز سفارشی ثبت نشده است.
+                </div>
+              ) : (
+                orders.map((order) => {
+                  const stMeta = STATUS_LABELS[order.status] || {
+                    label: order.status,
+                    color: "bg-gray-100 text-gray-700",
+                  };
+                  return (
+                    <div
+                      key={order.id}
+                      className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-bold text-[#7A3550]">
+                              {order.orderNumber} — {order.customerName}
+                            </h3>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${stMeta.color}`}
+                            >
+                              {stMeta.label}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#75646B] mt-1">
+                            {toPersianDigits(order.phone)} |{" "}
+                            {formatPrice(order.total)}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <select
+                            value={order.status}
+                            onChange={(e) =>
+                              handleUpdateOrder(
+                                order.id,
+                                "status",
+                                e.target.value
+                              )
+                            }
+                            className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-bold border border-[#FBDDE5]"
+                          >
+                            <option value="registered">ثبت اولیه سفارش</option>
+                            <option value="preparing">درحال بسته بندی</option>
+                            <option value="shipped">تحویل به پست</option>
+                            <option value="delivered">
+                              تحویل مشتری داده شد
+                            </option>
+                            <option value="cancelled">لغو شده</option>
+                          </select>
+                          <div className="flex items-center gap-1 rounded-xl bg-[#FFF1F3] px-3 py-1.5 border border-[#FBDDE5]">
+                            <Truck className="h-4 w-4 text-[#EF7FA3]" />
+                            <input
+                              type="text"
+                              defaultValue={order.trackingCode || ""}
+                              onBlur={(e) =>
+                                handleUpdateOrder(
+                                  order.id,
+                                  "trackingCode",
+                                  e.target.value
+                                )
+                              }
+                              placeholder="کد رهگیری..."
+                              className="w-28 bg-transparent text-xs focus:outline-none"
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              ))}
+                  );
+                })
+              )}
             </div>
           )}
 

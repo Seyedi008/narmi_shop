@@ -45,6 +45,15 @@ interface AddressItem {
   isDefault: boolean;
 }
 
+const ORDER_STATUS_LABEL: Record<string, string> = {
+  registered: "ثبت اولیه سفارش",
+  preparing: "درحال بسته بندی",
+  shipped: "تحویل به پست",
+  delivered: "تحویل مشتری داده شد",
+  cancelled: "لغو شده",
+  returned: "مرجوع شده",
+};
+
 function AccountContent() {
   const searchParams = useSearchParams();
   const initialTab =
@@ -55,7 +64,6 @@ function AccountContent() {
   const [checking, setChecking] = useState(true);
   const [user, setUser] = useState<AuthUser | null>(null);
 
-  // تب‌های مهمان
   const [authTab, setAuthTab] = useState<"login" | "register">(initialTab);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -68,24 +76,20 @@ function AccountContent() {
   const [regPassword, setRegPassword] = useState("");
   const [regPasswordConfirm, setRegPasswordConfirm] = useState("");
 
-  // تب‌های داشبورد کاربر لاگین‌شده
   const [dashTab, setDashTab] = useState<
     "profile" | "orders" | "addresses" | "wishlist"
   >("profile");
 
-  // ویرایش پروفایل
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // سفارش‌ها
   const [orders, setOrders] = useState<any[]>([]);
   const [orderFilter, setOrderFilter] = useState<
     "current" | "delivered" | "cancelled" | "returned"
   >("current");
 
-  // آدرس‌ها
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [addrTitle, setAddrTitle] = useState("خانه");
   const [addrReceiver, setAddrReceiver] = useState("");
@@ -96,7 +100,6 @@ function AccountContent() {
   const [addrFull, setAddrFull] = useState("");
   const [addrDefault, setAddrDefault] = useState(true);
 
-  // محصولات برای تب علاقه‌مندی‌ها
   const [allProducts, setAllProducts] = useState<ProductItem[]>(PRODUCTS);
 
   useEffect(() => {
@@ -243,6 +246,24 @@ function AccountContent() {
     }
   };
 
+  const handleCancelOrder = async (orderId: string) => {
+    if (!window.confirm("آیا از لغو این سفارش مطمئن هستید؟")) return;
+    const res = await fetch("/api/orders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: orderId, userCancel: true }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, status: "cancelled" } : o))
+      );
+      showToast("سفارش شما با موفقیت لغو شد");
+    } else {
+      showToast(data.error || "امکان لغو سفارش وجود ندارد");
+    }
+  };
+
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/addresses", {
@@ -288,7 +309,6 @@ function AccountContent() {
     );
   }
 
-  // ==================== نمای داشبورد کاربر لاگین‌شده ====================
   if (user) {
     const filteredOrders = orders.filter((o) => {
       if (orderFilter === "current")
@@ -304,7 +324,6 @@ function AccountContent() {
     return (
       <main className="flex-1 mx-auto w-[94%] max-w-[1440px] py-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* منوی سمت راست داشبورد */}
           <aside className="lg:col-span-3 space-y-4">
             <div className="rounded-[24px] bg-[#FFF9F9] p-5 shadow-narmi border border-[#FBDDE5] text-center space-y-2">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FBDDE5] text-2xl font-bold text-[#7A3550]">
@@ -384,9 +403,7 @@ function AccountContent() {
             </nav>
           </aside>
 
-          {/* محتوای تب فعال */}
           <section className="lg:col-span-9">
-            {/* ۱. اطلاعات حساب کاربری و ویرایش */}
             {dashTab === "profile" && (
               <form
                 onSubmit={handleSaveProfile}
@@ -469,7 +486,6 @@ function AccountContent() {
               </form>
             )}
 
-            {/* ۲. سفارشات با ۴ تب */}
             {dashTab === "orders" && (
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-5">
                 <h2 className="text-lg font-bold text-[#7A3550]">
@@ -523,6 +539,20 @@ function AccountContent() {
                             ? ` | کد رهگیری پستی: ${ord.trackingCode}`
                             : ""}
                         </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#FBDDE5]/60">
+                          <span className="rounded-full bg-[#FFF1F3] px-3 py-1 font-bold text-[#7A3550]">
+                            وضعیت: {ORDER_STATUS_LABEL[ord.status] || ord.status}
+                          </span>
+                          {["registered", "preparing"].includes(ord.status) && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelOrder(ord.id)}
+                              className="rounded-xl bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+                            >
+                              لغو سفارش
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -530,7 +560,6 @@ function AccountContent() {
               </div>
             )}
 
-            {/* ۳. مدیریت آدرس‌ها */}
             {dashTab === "addresses" && (
               <div className="space-y-6">
                 <form
@@ -662,7 +691,6 @@ function AccountContent() {
               </div>
             )}
 
-            {/* ۴. علاقه‌مندی‌ها */}
             {dashTab === "wishlist" && (
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-5">
                 <h2 className="text-lg font-bold text-[#7A3550]">
@@ -738,7 +766,6 @@ function AccountContent() {
     );
   }
 
-  // ==================== نمای ورود / ثبت‌نام برای مهمان‌ها ====================
   return (
     <main className="flex-1 mx-auto w-[94%] max-w-md py-10">
       <div className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-6">

@@ -93,7 +93,33 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   try {
     const body = await req.json();
-    const { id, status, trackingCode } = body;
+    const { id, status, trackingCode, userCancel } = body;
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "شناسه سفارش الزامی است" },
+        { status: 400 }
+      );
+    }
+
+    if (userCancel) {
+      const existing = await prisma.order.findUnique({ where: { id } });
+      if (!existing) {
+        return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 });
+      }
+      if (!["registered", "preparing"].includes(existing.status)) {
+        return NextResponse.json(
+          { error: "سفارش پس از ارسال دیگر قابل لغو نیست" },
+          { status: 400 }
+        );
+      }
+
+      const cancelled = await prisma.order.update({
+        where: { id },
+        data: { status: "cancelled" },
+      });
+      return NextResponse.json(cancelled);
+    }
 
     const updated = await prisma.order.update({
       where: { id },
