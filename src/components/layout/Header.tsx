@@ -11,16 +11,26 @@ import {
   ChevronDown,
   User,
   MessageCircle,
+  Sparkles,
 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/SocialIcons";
 import { CATEGORIES, STORE_CONFIG, CategoryItem } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import { toPersianDigits } from "@/lib/utils";
 
+interface AuthUser {
+  id: string;
+  fullName: string;
+  username: string;
+  phone: string;
+}
+
 export default function Header() {
   const { totalCount, wishlist, openCart } = useCart();
 
   const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [showAuthBanner, setShowAuthBanner] = useState(true);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isCatAccordionOpen, setIsCatAccordionOpen] = useState(true);
   const [isDesktopCatOpen, setIsDesktopCatOpen] = useState(false);
@@ -32,9 +42,14 @@ export default function Header() {
     fetch("/api/categories")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setCategories(data);
-        }
+        if (Array.isArray(data) && data.length > 0) setCategories(data);
+      })
+      .catch(() => {});
+
+    fetch("/api/auth")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.user) setUser(data.user);
       })
       .catch(() => {});
   }, []);
@@ -68,8 +83,44 @@ export default function Header() {
     };
   }, []);
 
+  const firstName = user?.fullName?.split(" ")[0] || "";
+
   return (
     <>
+      {/* نوار دعوت به ورود / ثبت‌نام برای کاربران مهمان */}
+      {!user && showAuthBanner && (
+        <div className="w-full bg-[#7A3550] text-white text-[11px] sm:text-xs py-2 px-4">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 flex-1 text-center">
+              <Sparkles className="h-3.5 w-3.5 text-[#FBDDE5] shrink-0" />
+              <span>هنوز توی نرمی‌شاپ ثبت‌نام نکردی؟</span>
+              <Link
+                href="/account?tab=register"
+                className="font-bold underline decoration-[#FBDDE5] underline-offset-4 hover:text-[#FBDDE5]"
+              >
+                ثبت‌نام سریع
+              </Link>
+              <span className="opacity-60">|</span>
+              <span>حساب داری؟</span>
+              <Link
+                href="/account?tab=login"
+                className="rounded-full bg-[#EF7FA3] px-2.5 py-0.5 font-bold text-white hover:bg-[#D9648A] transition-colors"
+              >
+                وارد حسابت شو
+              </Link>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAuthBanner(false)}
+              aria-label="بستن نوار"
+              className="rounded-full p-0.5 hover:bg-white/15 cursor-pointer shrink-0"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <header
         className={`sticky top-0 z-40 w-full transition-all duration-300 ${
           isScrolled
@@ -78,7 +129,7 @@ export default function Header() {
         } border-b border-[#FBDDE5]`}
       >
         <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          {/* سمت راست: لوگوی سایت */}
+          {/* سمت راست: لوگو */}
           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
             <img
               src="/images/logo.png"
@@ -95,12 +146,10 @@ export default function Header() {
 
           {/* وسط: ۴ گزینه اصلی منوی سایت */}
           <nav className="hidden lg:flex items-center gap-7 text-[14px] font-semibold text-[#5A4A50] whitespace-nowrap">
-            {/* ۱. خانه */}
             <Link href="/" className="transition-colors hover:text-[#EF7FA3]">
               خانه
             </Link>
 
-            {/* ۲. دسته‌بندی محصولات (منوی بازشو) */}
             <div
               ref={dropdownRef}
               className="relative"
@@ -145,7 +194,6 @@ export default function Header() {
               )}
             </div>
 
-            {/* ۳. راهنمای سایز */}
             <Link
               href="/size-guide"
               className="transition-colors hover:text-[#EF7FA3]"
@@ -153,7 +201,6 @@ export default function Header() {
               راهنمای سایز
             </Link>
 
-            {/* ۴. درباره ما و قوانین */}
             <Link
               href="/about"
               className="transition-colors hover:text-[#EF7FA3]"
@@ -162,11 +209,11 @@ export default function Header() {
             </Link>
           </nav>
 
-          {/* سمت چپ: جستجو و آیکون‌ها همراه با تولتیپ نام کنار/زیر موس */}
+          {/* سمت چپ: جستجو، ورود / ثبت‌نام، علاقه‌مندی و سبد خرید */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <form
               action="/products"
-              className="hidden md:flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus-within:border-[#EF7FA3] transition-colors"
+              className="hidden xl:flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus-within:border-[#EF7FA3] transition-colors"
             >
               <input
                 type="text"
@@ -174,7 +221,7 @@ export default function Header() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="جستجو در محصولات..."
-                className="w-36 xl:w-44 bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
+                className="w-36 bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
               />
               <button
                 type="submit"
@@ -186,17 +233,14 @@ export default function Header() {
               </button>
             </form>
 
-            {/* حساب کاربری */}
+            {/* دکمه واضح ورود / ثبت‌نام یا نام کاربر */}
             <Link
               href="/account"
-              title="حساب کاربری"
-              aria-label="حساب کاربری"
-              className="group relative hidden sm:flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
+              title={user ? "حساب کاربری من" : "ورود / ثبت‌نام"}
+              className="group relative hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#FBDDE5] bg-[#FFF1F3] px-3 py-2 text-xs font-bold text-[#7A3550] hover:bg-[#FBDDE5] transition-colors whitespace-nowrap"
             >
-              <User className="h-5 w-5" />
-              <span className="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#7A3550] px-2.5 py-1 text-[11px] font-semibold text-white opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100 z-50">
-                حساب کاربری
-              </span>
+              <User className="h-4 w-4 text-[#EF7FA3]" />
+              <span>{user ? `سلام، ${firstName}` : "ورود / ثبت‌نام"}</span>
             </Link>
 
             {/* علاقه‌مندی‌ها */}
@@ -234,7 +278,7 @@ export default function Header() {
               </span>
             </button>
 
-            {/* دکمه منو برای موبایل و تبلت */}
+            {/* دکمه منوی موبایل */}
             <button
               type="button"
               onClick={() => setIsDrawerOpen(true)}
@@ -243,18 +287,17 @@ export default function Header() {
               className="flex lg:hidden h-10 items-center gap-1.5 rounded-xl bg-[#FBDDE5]/70 px-3 text-sm font-semibold text-[#7A3550] hover:bg-[#FBDDE5] transition-colors cursor-pointer"
             >
               <Menu className="h-5 w-5" />
-              <span className="hidden sm:inline">منو</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* منوی کشویی موبایل و تبلت */}
+      {/* منوی کشویی موبایل */}
       {isDrawerOpen && (
         <div className="fixed inset-0 z-50 flex">
           <div
             onClick={() => setIsDrawerOpen(false)}
-            className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs"
           />
 
           <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between bg-[#FFF9F9] p-5 shadow-2xl overflow-y-auto">
@@ -267,7 +310,7 @@ export default function Header() {
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
                   aria-label="بستن منو"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550] hover:bg-[#FBDDE5]"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550]"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -304,7 +347,7 @@ export default function Header() {
                   >
                     <span>دسته‌بندی محصولات</span>
                     <ChevronDown
-                      className={`h-4 w-4 transition-transform duration-200 ${
+                      className={`h-4 w-4 transition-transform ${
                         isCatAccordionOpen ? "rotate-180" : ""
                       }`}
                     />
@@ -315,7 +358,7 @@ export default function Header() {
                         <Link
                           href="/products"
                           onClick={() => setIsDrawerOpen(false)}
-                          className="block rounded-lg px-3 py-2 text-sm font-bold text-[#7A3550] hover:bg-[#FBDDE5]/50"
+                          className="block rounded-lg px-3 py-2 text-sm font-bold text-[#7A3550]"
                         >
                           همه محصولات
                         </Link>
@@ -325,7 +368,7 @@ export default function Header() {
                           <Link
                             href={`/products?category=${cat.slug}`}
                             onClick={() => setIsDrawerOpen(false)}
-                            className="block rounded-lg px-3 py-2 text-sm font-normal text-[#5A4A50] hover:bg-[#FBDDE5]/50 hover:text-[#7A3550]"
+                            className="block rounded-lg px-3 py-2 text-sm font-normal text-[#5A4A50]"
                           >
                             {cat.name}
                           </Link>
@@ -360,10 +403,10 @@ export default function Header() {
               <Link
                 href="/account"
                 onClick={() => setIsDrawerOpen(false)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] transition-colors"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-sm font-bold text-white shadow-narmi"
               >
                 <User className="h-4 w-4" />
-                <span>ورود / ثبت‌نام در سایت</span>
+                <span>{user ? `حساب من (${firstName})` : "ورود / ثبت‌نام"}</span>
               </Link>
 
               <div className="flex items-center justify-between text-xs text-[#5A4A50] pt-1">
@@ -373,7 +416,6 @@ export default function Header() {
                     href={`https://wa.me/${STORE_CONFIG.whatsappNumber}`}
                     target="_blank"
                     rel="noreferrer"
-                    aria-label="واتساپ"
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E3F4E8] text-[#2E8B57]"
                   >
                     <MessageCircle className="h-4 w-4" />
@@ -382,17 +424,12 @@ export default function Header() {
                     href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
                     target="_blank"
                     rel="noreferrer"
-                    aria-label="اینستاگرام"
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBDDE5] text-[#7A3550]"
                   >
                     <InstagramIcon className="h-4 w-4" />
                   </a>
                 </div>
               </div>
-
-              <p className="text-center text-xs text-[#75646B]">
-                ارسال سراسری و ۴۸ ساعت ضمانت تعویض سایز
-              </p>
             </div>
           </aside>
         </div>

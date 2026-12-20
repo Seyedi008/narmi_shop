@@ -1,396 +1,490 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
-  Package,
-  Heart,
-  MapPin,
+  User,
+  Lock,
+  Phone,
+  Eye,
+  EyeOff,
   LogOut,
-  Check,
-  Truck,
-  PhoneCall,
-  RefreshCw,
+  ShoppingBag,
+  Sparkles,
+  CheckCircle2,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
-import ProductCard from "@/components/product/ProductCard";
-import { PRODUCTS } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
-import { formatPrice, toPersianDigits } from "@/lib/utils";
+import { toPersianDigits } from "@/lib/utils";
 
-export default function AccountPage() {
-  const { wishlist, addToCart, showToast } = useCart();
+interface AuthUser {
+  id: string;
+  fullName: string;
+  username: string;
+  phone: string;
+}
 
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [phoneInput, setPhoneInput] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [activeTab, setActiveTab] = useState<"orders" | "wishlist" | "address">(
-    "orders"
-  );
-  const [orders, setOrders] = useState<any[]>([]);
-  const [isLoadingOrders, setIsLoadingOrders] = useState(false);
+function AccountContent() {
+  const searchParams = useSearchParams();
+  const initialTab =
+    searchParams.get("tab") === "register" ? "register" : "login";
 
-  const fetchUserOrders = async (userPhone: string) => {
-    setIsLoadingOrders(true);
-    try {
-      const res = await fetch(`/api/orders?phone=${encodeURIComponent(userPhone)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(data);
-      }
-    } catch {
-      // ignore
-    } finally {
-      setIsLoadingOrders(false);
-    }
-  };
+  const { showToast } = useCart();
+
+  const [checking, setChecking] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [activeTab, setActiveTab] = useState<"login" | "register">(initialTab);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  // فیلدهای فرم ورود
+  const [loginIdentifier, setLoginIdentifier] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+
+  // فیلدهای فرم ثبت‌نام
+  const [fullName, setFullName] = useState("");
+  const [username, setUsername] = useState("");
+  const [phone, setPhone] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [regPasswordConfirm, setRegPasswordConfirm] = useState("");
 
   useEffect(() => {
-    const savedPhone = localStorage.getItem("narmi_user_phone");
-    if (savedPhone) {
-      setPhoneInput(savedPhone);
-      setIsLoggedIn(true);
-      fetchUserOrders(savedPhone);
-    }
+    setActiveTab(searchParams.get("tab") === "register" ? "register" : "login");
+  }, [searchParams]);
+
+  useEffect(() => {
+    fetch("/api/auth")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.user) setUser(data.user);
+      })
+      .catch(() => {})
+      .finally(() => setChecking(false));
   }, []);
 
-  const handleSendOtp = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^09\d{9}$/.test(phoneInput.trim())) {
-      showToast("لطفاً شماره موبایل ۱۱ رقمی معتبر وارد کنید");
+    setErrorMsg("");
+    if (!loginIdentifier.trim() || !loginPassword) {
+      setErrorMsg("لطفاً نام کاربری/شماره موبایل و رمز عبور را وارد کنید");
       return;
     }
-    setOtpSent(true);
-    showToast("کد تایید آزمایشی ۱۲۳۴ ارسال شد 💬");
-  };
 
-  const handleVerifyOtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (otpCode.trim() === "1234" || otpCode.trim().length === 4) {
-      localStorage.setItem("narmi_user_phone", phoneInput.trim());
-      setIsLoggedIn(true);
-      fetchUserOrders(phoneInput.trim());
-      showToast("خوش آمدید به نرمی‌شاپ 💕");
-    } else {
-      showToast("کد وارد شده صحیح نیست (کد آزمایشی: ۱۲۳۴)");
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login",
+          identifier: loginIdentifier.trim(),
+          password: loginPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "خطا در ورود به حساب");
+      } else {
+        setUser(data.user);
+        showToast(`خوش آمدید، ${data.user.fullName} 💕`);
+        window.location.href = "/account";
+      }
+    } catch {
+      setErrorMsg("خطا در ارتباط با سرور");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("narmi_user_phone");
-    setIsLoggedIn(false);
-    setOtpSent(false);
-    setOtpCode("");
-    setOrders([]);
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+
+    if (!fullName.trim() || !username.trim() || !phone.trim() || !regPassword) {
+      setErrorMsg("لطفاً تمام فیلدهای ستاره‌دار را تکمیل کنید");
+      return;
+    }
+
+    if (regPassword.length < 6) {
+      setErrorMsg("رمز عبور باید حداقل ۶ کاراکتر باشد");
+      return;
+    }
+
+    if (regPassword !== regPasswordConfirm) {
+      setErrorMsg("رمز عبور و تکرار آن مطابقت ندارند");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "register",
+          fullName: fullName.trim(),
+          username: username.trim(),
+          phone: phone.trim(),
+          password: regPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "خطا در ثبت‌نام");
+      } else {
+        setUser(data.user);
+        showToast("حساب کاربری شما با موفقیت ساخته شد 🌸");
+        window.location.href = "/account";
+      }
+    } catch {
+      setErrorMsg("خطا در ارتباط با سرور");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const wishlistedProducts = PRODUCTS.filter((p) => wishlist.includes(p.id));
+  const handleLogout = async () => {
+    await fetch("/api/auth", { method: "DELETE" });
+    setUser(null);
+    showToast("از حساب کاربری خود خارج شدید");
+    window.location.href = "/";
+  };
 
+  if (checking) {
+    return (
+      <main className="flex-1 flex items-center justify-center p-16 text-sm text-[#75646B]">
+        در حال بارگذاری اطلاعات حساب کاربری...
+      </main>
+    );
+  }
+
+  // نمای پروفایل پس از ورود کاربر
+  if (user) {
+    return (
+      <main className="flex-1 mx-auto w-[94%] max-w-3xl py-10">
+        <div className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#FBDDE5] pb-5">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FBDDE5] text-xl font-bold text-[#7A3550]">
+                {user.fullName.charAt(0)}
+              </div>
+              <div>
+                <h1 className="text-xl font-bold text-[#7A3550]">
+                  سلام، {user.fullName} عزیز
+                </h1>
+                <p className="text-xs text-[#75646B] mt-0.5 flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#2E8B57]" />
+                  <span>حساب کاربری شما فعال است</span>
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-100 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>خروج از حساب</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5]">
+              <p className="text-xs text-[#75646B]">نام کاربری</p>
+              <p className="font-bold text-[#7A3550] mt-1" dir="ltr">
+                @{user.username}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5]">
+              <p className="text-xs text-[#75646B]">شماره موبایل</p>
+              <p className="font-bold text-[#7A3550] mt-1" dir="ltr">
+                {toPersianDigits(user.phone)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Link
+              href="/products"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#EF7FA3] px-5 py-3 text-xs font-bold text-white shadow-narmi hover:bg-[#D9648A]"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              <span>مشاهده و خرید محصولات</span>
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#FBDDE5] px-5 py-3 text-xs font-bold text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors"
+            >
+              بازگشت به صفحه اصلی
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  // نمای ورود / ثبت‌نام برای مهمان‌ها
+  return (
+    <main className="flex-1 mx-auto w-[94%] max-w-md py-10">
+      <div className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-6">
+        <div className="text-center space-y-1.5">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FBDDE5] text-[#EF7FA3]">
+            <Sparkles className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-bold text-[#7A3550]">
+            {activeTab === "login"
+              ? "ورود به حساب کاربری"
+              : "ساخت حساب کاربری جدید"}
+          </h1>
+          <p className="text-xs text-[#75646B]">
+            {activeTab === "login"
+              ? "حساب کاربری دارید؟ با نام کاربری یا شماره موبایل وارد شوید"
+              : "هنوز ثبت‌نام نکرده‌اید؟ در چند ثانیه عضو نرمی‌شاپ شوید"}
+          </p>
+        </div>
+
+        {/* سوییچ بین ورود و ثبت‌نام */}
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#FFF1F3] p-1.5 border border-[#FBDDE5]">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("login");
+              setErrorMsg("");
+            }}
+            className={`rounded-xl py-2.5 text-xs font-bold transition-all cursor-pointer ${
+              activeTab === "login"
+                ? "bg-[#EF7FA3] text-white shadow-sm"
+                : "text-[#7A3550] hover:bg-white/60"
+            }`}
+          >
+            ورود
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("register");
+              setErrorMsg("");
+            }}
+            className={`rounded-xl py-2.5 text-xs font-bold transition-all cursor-pointer ${
+              activeTab === "register"
+                ? "bg-[#EF7FA3] text-white shadow-sm"
+                : "text-[#7A3550] hover:bg-white/60"
+            }`}
+          >
+            ثبت‌نام
+          </button>
+        </div>
+
+        {errorMsg && (
+          <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-bold text-rose-700">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* فرم ورود */}
+        {activeTab === "login" ? (
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold text-[#7A3550] mb-1.5">
+                نام کاربری یا شماره موبایل
+              </label>
+              <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5] focus-within:border-[#EF7FA3]">
+                <User className="h-4 w-4 text-[#7A3550] ml-2 shrink-0" />
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  placeholder="username / 09123456789"
+                  className="w-full bg-transparent text-xs focus:outline-none text-right placeholder:text-left"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#7A3550] mb-1.5">
+                رمز عبور
+              </label>
+              <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5] focus-within:border-[#EF7FA3]">
+                <Lock className="h-4 w-4 text-[#7A3550] ml-2 shrink-0" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  dir="ltr"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full bg-transparent text-xs focus:outline-none text-right placeholder:text-left"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((p) => !p)}
+                  className="text-[#75646B] hover:text-[#7A3550] cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl bg-[#EF7FA3] py-3.5 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] disabled:opacity-60 cursor-pointer"
+            >
+              {submitting ? "در حال ورود..." : "ورود به حساب کاربری"}
+            </button>
+
+            <p className="text-center text-xs text-[#75646B]">
+              هنوز ثبت‌نام نکرده‌اید؟{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("register");
+                  setErrorMsg("");
+                }}
+                className="font-bold text-[#EF7FA3] hover:underline cursor-pointer"
+              >
+                ساخت حساب جدید
+              </button>
+            </p>
+          </form>
+        ) : (
+          /* فرم ثبت‌نام */
+          <form onSubmit={handleRegister} className="space-y-3.5">
+            <div>
+              <label className="block text-xs font-bold text-[#7A3550] mb-1">
+                نام و نام خانوادگی *
+              </label>
+              <input
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="مثلاً: سارا احمدی"
+                className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#7A3550] mb-1">
+                نام کاربری (انگلیسی و بدون فاصله) *
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="sara_ahmadi"
+                className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none text-left"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#7A3550] mb-1">
+                شماره موبایل *
+              </label>
+              <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5] focus-within:border-[#EF7FA3]">
+                <Phone className="h-4 w-4 text-[#7A3550] ml-2 shrink-0" />
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="09123456789"
+                  className="w-full bg-transparent text-xs focus:outline-none text-left"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#7A3550] mb-1">
+                رمز عبور (حداقل ۶ کاراکتر) *
+              </label>
+              <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5] focus-within:border-[#EF7FA3]">
+                <Lock className="h-4 w-4 text-[#7A3550] ml-2 shrink-0" />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  dir="ltr"
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full bg-transparent text-xs focus:outline-none text-left"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((p) => !p)}
+                  className="text-[#75646B] hover:text-[#7A3550] cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#7A3550] mb-1">
+                تکرار رمز عبور *
+              </label>
+              <input
+                type={showPassword ? "text" : "password"}
+                dir="ltr"
+                value={regPasswordConfirm}
+                onChange={(e) => setRegPasswordConfirm(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none text-left"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl bg-[#EF7FA3] py-3.5 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] disabled:opacity-60 cursor-pointer mt-2"
+            >
+              {submitting ? "در حال ساخت حساب..." : "ثبت‌نام در نرمی‌شاپ"}
+            </button>
+
+            <p className="text-center text-xs text-[#75646B]">
+              قبلاً ثبت‌نام کرده‌اید؟{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("login");
+                  setErrorMsg("");
+                }}
+                className="font-bold text-[#EF7FA3] hover:underline cursor-pointer"
+              >
+                وارد شوید
+              </button>
+            </p>
+          </form>
+        )}
+      </div>
+    </main>
+  );
+}
+
+export default function AccountPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-
-      <main className="flex-1 mx-auto w-[94%] max-w-[1440px] pt-8">
-        {!isLoggedIn ? (
-          <div className="mx-auto max-w-md rounded-[24px] bg-[#FFF9F9] p-8 shadow-narmi border border-[#FBDDE5] space-y-5">
-            <div className="text-center space-y-2">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FBDDE5] text-[#7A3550]">
-                <PhoneCall className="h-7 w-7" />
-              </div>
-              <h1 className="text-xl font-bold text-[#7A3550]">
-                ورود یا ثبت‌نام در نرمی‌شاپ
-              </h1>
-              <p className="text-xs text-[#75646B]">
-                بدون نیاز به رمز عبور؛ تنها با شماره موبایل و کد پیامکی وارد شوید
-              </p>
-            </div>
-
-            {!otpSent ? (
-              <form onSubmit={handleSendOtp} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-[#7A3550] mb-1.5">
-                    شماره موبایل
-                  </label>
-                  <input
-                    type="tel"
-                    dir="ltr"
-                    value={phoneInput}
-                    onChange={(e) => setPhoneInput(e.target.value)}
-                    placeholder="09123456789"
-                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-3 text-sm text-right border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-[#EF7FA3] py-3.5 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] cursor-pointer"
-                >
-                  ارسال کد تایید
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-[#7A3550] mb-1.5">
-                    کد ۴ رقمی ارسال شده به {toPersianDigits(phoneInput)} (کد تست:
-                    ۱۲۳۴)
-                  </label>
-                  <input
-                    type="text"
-                    dir="ltr"
-                    maxLength={4}
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="1234"
-                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-3 text-center text-lg font-bold tracking-widest border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-[#EF7FA3] py-3.5 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] cursor-pointer"
-                >
-                  ورود به حساب کاربری
-                </button>
-              </form>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            {/* منوی کناری */}
-            <aside className="lg:col-span-3">
-              <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5">
-                <div className="flex items-center gap-3 border-b border-[#FBDDE5] pb-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FBDDE5] text-lg font-bold text-[#7A3550]">
-                    س
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-[#7A3550]">
-                      کاربر نرمی‌شاپ
-                    </p>
-                    <p className="text-xs text-[#75646B]">
-                      {toPersianDigits(phoneInput)}
-                    </p>
-                  </div>
-                </div>
-
-                <nav className="space-y-1.5 text-sm font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("orders")}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 cursor-pointer ${
-                      activeTab === "orders"
-                        ? "bg-[#FBDDE5] text-[#7A3550]"
-                        : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-                    }`}
-                  >
-                    <Package className="h-4 w-4 text-[#EF7FA3]" />
-                    <span>سفارش‌های من ({toPersianDigits(orders.length)})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("wishlist")}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 cursor-pointer ${
-                      activeTab === "wishlist"
-                        ? "bg-[#FBDDE5] text-[#7A3550]"
-                        : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-                    }`}
-                  >
-                    <Heart className="h-4 w-4 text-[#EF7FA3]" />
-                    <span>علاقه‌مندی‌ها ({toPersianDigits(wishlist.length)})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("address")}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 cursor-pointer ${
-                      activeTab === "address"
-                        ? "bg-[#FBDDE5] text-[#7A3550]"
-                        : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-                    }`}
-                  >
-                    <MapPin className="h-4 w-4 text-[#EF7FA3]" />
-                    <span>آدرس‌های ذخیره شده</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <span>خروج از حساب</span>
-                  </button>
-                </nav>
-              </div>
-            </aside>
-
-            {/* محتوای اصلی */}
-            <div className="lg:col-span-9 space-y-6">
-              {activeTab === "orders" && (
-                <>
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-[#7A3550]">
-                      سفارش‌های ثبت شده شما
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => fetchUserOrders(phoneInput)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFF9F9] px-3 py-2 text-xs font-bold text-[#7A3550] border border-[#FBDDE5] hover:bg-[#FBDDE5] cursor-pointer"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>به‌روزرسانی وضعیت</span>
-                    </button>
-                  </div>
-
-                  {isLoadingOrders ? (
-                    <div className="rounded-[24px] bg-[#FFF9F9] p-8 text-center text-sm text-[#75646B]">
-                      در حال دریافت سفارش‌ها از دیتابیس...
-                    </div>
-                  ) : orders.length === 0 ? (
-                    <div className="rounded-[24px] bg-[#FFF9F9] p-8 text-center text-sm text-[#75646B] border border-[#FBDDE5]">
-                      هنوز سفارشی با شماره {toPersianDigits(phoneInput)} ثبت نشده
-                      است.
-                    </div>
-                  ) : (
-                    orders.map((order) => {
-                      const stepIndex =
-                        order.status === "registered"
-                          ? 0
-                          : order.status === "preparing"
-                          ? 1
-                          : order.status === "shipped"
-                          ? 2
-                          : order.status === "delivered"
-                          ? 3
-                          : -1;
-
-                      return (
-                        <div
-                          key={order.id}
-                          className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-6"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#FBDDE5] pb-4">
-                            <div>
-                              <h3 className="text-base font-bold text-[#7A3550]">
-                                سفارش شماره {order.orderNumber}
-                              </h3>
-                              <p className="text-xs text-[#75646B] mt-0.5">
-                                گیرنده: {order.customerName} ({order.city}) | کد
-                                رهگیری پستی:{" "}
-                                <strong className="text-[#7A3550]">
-                                  {order.trackingCode || "در انتظار صدور"}
-                                </strong>
-                              </p>
-                            </div>
-                            <span className="rounded-full bg-[#E3F4E8] px-3.5 py-1 text-xs font-bold text-[#2E8B57]">
-                              مبلغ: {formatPrice(order.total)}
-                            </span>
-                          </div>
-
-                          {/* نوار پیشرفت ۴ مرحله‌ای */}
-                          <div className="grid grid-cols-4 gap-2 text-center text-xs">
-                            {[
-                              "ثبت سفارش",
-                              "در حال آماده سازی",
-                              "تحویل به پست",
-                              "تحویل شده",
-                            ].map((label, idx) => {
-                              const done = idx <= stepIndex;
-                              return (
-                                <div
-                                  key={idx}
-                                  className="flex flex-col items-center"
-                                >
-                                  <div
-                                    className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                                      done
-                                        ? "bg-[#EF7FA3] text-white"
-                                        : "bg-[#FFF1F3] text-[#75646B] border border-[#FBDDE5]"
-                                    }`}
-                                  >
-                                    {idx === 2 ? (
-                                      <Truck className="h-4 w-4" />
-                                    ) : (
-                                      <Check className="h-4 w-4" />
-                                    )}
-                                  </div>
-                                  <span
-                                    className={`mt-2 font-semibold ${
-                                      done ? "text-[#7A3550]" : "text-[#75646B]"
-                                    }`}
-                                  >
-                                    {label}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          {/* اقلام سفارش */}
-                          <div className="space-y-2 pt-2">
-                            {order.items?.map((it: any) => (
-                              <div
-                                key={it.id}
-                                className="flex items-center justify-between rounded-2xl bg-[#FFF1F3] p-3 text-xs"
-                              >
-                                <span className="font-bold text-[#5A4A50]">
-                                  {it.variant?.product?.title} (رنگ{" "}
-                                  {it.variant?.colorName} - سایز{" "}
-                                  {it.variant?.size})
-                                </span>
-                                <span className="text-[#7A3550] font-semibold">
-                                  {toPersianDigits(it.quantity)} عدد
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </>
-              )}
-
-              {activeTab === "wishlist" && (
-                <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                  <h2 className="text-lg font-bold text-[#7A3550] mb-5">
-                    علاقه‌مندی‌های ذخیره شده
-                  </h2>
-                  {wishlistedProducts.length === 0 ? (
-                    <p className="text-sm text-[#75646B]">
-                      هنوز محصولی را به لیست علاقه‌مندی‌ها اضافه نکرده‌اید.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                      {wishlistedProducts.map((p) => (
-                        <ProductCard
-                          key={p.id}
-                          product={p}
-                          onAddToCart={addToCart}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {activeTab === "address" && (
-                <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                  <h2 className="text-lg font-bold text-[#7A3550] mb-3">
-                    آدرس‌های من
-                  </h2>
-                  <p className="text-sm text-[#5A4A50]">
-                    آدرس‌های ثبت شده در سفارش‌های قبلی شما در دیتابیس نگهداری
-                    می‌شوند.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </main>
-
+      <Suspense
+        fallback={
+          <main className="flex-1 flex items-center justify-center p-16 text-sm text-[#75646B]">
+            در حال بارگذاری...
+          </main>
+        }
+      >
+        <AccountContent />
+      </Suspense>
       <Footer />
     </div>
   );
