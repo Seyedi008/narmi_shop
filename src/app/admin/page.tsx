@@ -32,7 +32,9 @@ import {
   CheckCircle2,
   X,
   BarChart3,
+  LayoutTemplate,
 } from "lucide-react";
+import HomeBuilderPanel from "@/components/admin/HomeBuilderPanel";
 import {
   CATEGORIES,
   STORE_CONFIG,
@@ -93,6 +95,7 @@ export default function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<
     | "dashboard"
+    | "home"
     | "products"
     | "coupons"
     | "reviews"
@@ -906,6 +909,19 @@ export default function AdminPage() {
 
             <button
               type="button"
+              onClick={() => setActiveTab("home")}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
+                activeTab === "home"
+                  ? "bg-[#EF7FA3] text-white"
+                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+              }`}
+            >
+              <LayoutTemplate className="h-5 w-5" />
+              <span>مدیریت صفحه اصلی</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab("products")}
               className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
                 activeTab === "products"
@@ -1134,6 +1150,14 @@ export default function AdminPage() {
               </div>
             );
           })()}
+
+          {/* مدیریت صفحه اصلی */}
+          {activeTab === "home" && (
+            <HomeBuilderPanel
+              categories={categories}
+              showToast={showToast}
+            />
+          )}
 
           {/* محصولات و دسته‌بندی‌ها */}
           {activeTab === "products" && (

@@ -30,7 +30,7 @@ function HomeSkeleton() {
 }
 
 async function HomeData() {
-  const { products, categories, settings, featuredReviews } =
+  const { products, categories, settings, featuredReviews, slides, sections } =
     await getStoreCatalogServer();
 
   return (
@@ -39,6 +39,8 @@ async function HomeData() {
       categories={categories}
       settings={settings}
       featuredReviews={featuredReviews}
+      slides={slides}
+      sections={sections}
     />
   );
 }

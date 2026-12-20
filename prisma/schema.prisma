@@ -9,15 +9,41 @@ datasource db {
 }
 
 model StoreSettings {
-  id                    Int    @id @default(1)
-  freeShippingThreshold Int    @default(900000)
-  shippingCost          Int    @default(45000)
-  firstOrderDiscountPct Int    @default(10)
-  returnWindowHours     Int    @default(48)
-  heroBadge             String @default("کلکسیون جدید نرمی‌شاپ")
-  heroTitle             String @default("نرمی و راحتی واقعی در خانه")
-  heroSubtitle          String @default("لباس‌های راحتی و خواب دخترانه و زنانه با پارچه‌های پنبه‌ای لطیف، طراحی آزاد و رنگ‌های آرامش‌بخش برای روزهای زیبای شما در خانه.")
-  heroImage             String @default("/images/hero.jpg")
+  id                    Int     @id @default(1)
+  freeShippingThreshold Int     @default(900000)
+  shippingCost          Int     @default(45000)
+  firstOrderDiscountPct Int     @default(10)
+  returnWindowHours     Int     @default(48)
+  heroBadge             String  @default("کلکسیون جدید نرمی‌شاپ")
+  heroTitle             String  @default("نرمی و راحتی واقعی در خانه")
+  heroSubtitle          String  @default("لباس‌های راحتی و خواب دخترانه و زنانه با پارچه‌های پنبه‌ای لطیف، طراحی آزاد و رنگ‌های آرامش‌بخش برای روزهای زیبای شما در خانه.")
+  heroImage             String  @default("/images/hero.jpg")
+  heroAutoplayMs        Int     @default(5000)
+  showHero              Boolean @default(true)
+}
+
+model HeroSlide {
+  id        String   @id @default(cuid())
+  badge     String?
+  title     String
+  subtitle  String?
+  image     String
+  ctaText   String   @default("مشاهده و خرید کلکسیون")
+  ctaLink   String   @default("/products")
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model HomeSection {
+  id        String   @id @default(cuid())
+  type      String   // "categories" | "products_newest" | "products_discount" | "products_popular" | "products_category" | "promo_banners" | "announcement_strip" | "reviews" | "trust_bar"
+  title     String
+  subtitle  String?
+  config    String   @default("{}")
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
 }
 
 model Category {

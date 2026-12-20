@@ -1,6 +1,11 @@
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CategoryItem, ProductItem, STORE_CONFIG } from "@/data/mockData";
+import {
+  DEFAULT_HOME_SECTIONS_SEED,
+  HeroSlideItem,
+  HomeSectionItem,
+} from "@/lib/home-types";
 
 export interface StoreSettingsData {
   id: number;
@@ -12,6 +17,8 @@ export interface StoreSettingsData {
   heroTitle: string;
   heroSubtitle: string;
   heroImage: string;
+  heroAutoplayMs: number;
+  showHero: boolean;
 }
 
 export interface ProductReviewPublic {
@@ -46,6 +53,8 @@ export function getDefaultStoreSettings(): StoreSettingsData {
     heroSubtitle:
       "لباس‌های راحتی و خواب دخترانه و زنانه با پارچه‌های پنبه‌ای لطیف، طراحی آزاد و رنگ‌های آرامش‌بخش برای روزهای زیبای شما در خانه.",
     heroImage: "/images/hero.jpg",
+    heroAutoplayMs: 5000,
+    showHero: true,
   };
 }
 
@@ -67,10 +76,19 @@ export async function getStoreCatalogServer(): Promise<{
   featuredReviews: Array<
     ProductReviewPublic & { productTitle: string; productSlug: string }
   >;
+  slides: HeroSlideItem[];
+  sections: HomeSectionItem[];
 }> {
   await connection();
 
-  const [dbProducts, dbCategories, dbSettings, dbReviews] = await Promise.all([
+  const [
+    dbProducts,
+    dbCategories,
+    dbSettings,
+    dbReviews,
+    dbSlides,
+    dbSections,
+  ] = await Promise.all([
     prisma.product.findMany({
       include: {
         category: true,
@@ -90,8 +108,18 @@ export async function getStoreCatalogServer(): Promise<{
       where: { isApproved: true },
       include: { product: { select: { title: true, slug: true } } },
       orderBy: [{ helpfulCount: "desc" }, { createdAt: "desc" }],
-      take: 6,
+      take: 8,
     }),
+    prisma.heroSlide
+      .findMany({
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      })
+      .catch(() => []),
+    prisma.homeSection
+      .findMany({
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      })
+      .catch(() => []),
   ]);
 
   const products: ProductItem[] = dbProducts.map((p) => ({
@@ -143,7 +171,34 @@ export async function getStoreCatalogServer(): Promise<{
     productSlug: r.product.slug,
   }));
 
-  return { products, categories, settings, featuredReviews };
+  // اگر هنوز اسلایدی در جدول HeroSlide ثبت نشده بود، از تنظیمات پیش‌فرض بساز
+  const slides: HeroSlideItem[] =
+    dbSlides.length > 0
+      ? dbSlides.filter((s) => s.isActive)
+      : [
+          {
+            id: "default-hero",
+            badge: settings.heroBadge,
+            title: settings.heroTitle,
+            subtitle: settings.heroSubtitle,
+            image: settings.heroImage,
+            ctaText: "مشاهده و خرید کلکسیون",
+            ctaLink: "/products",
+            order: 0,
+            isActive: true,
+          },
+        ];
+
+  // اگر هنوز بخشی در HomeSection ثبت نشده بود، چیدمان استاندارد را نمایش بده
+  const sections: HomeSectionItem[] =
+    dbSections.length > 0
+      ? dbSections.filter((s) => s.isActive)
+      : DEFAULT_HOME_SECTIONS_SEED.map((s, idx) => ({
+          id: `default-sec-${idx}`,
+          ...s,
+        }));
+
+  return { products, categories, settings, featuredReviews, slides, sections };
 }
 
 export async function getProductDetailServer(slugParam: string): Promise<{
