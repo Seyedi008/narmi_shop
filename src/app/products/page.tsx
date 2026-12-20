@@ -7,7 +7,12 @@ import { SlidersHorizontal, X } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { TrustBar, Footer } from "@/components/layout/TrustBarAndFooter";
 import ProductCard from "@/components/product/ProductCard";
-import { CATEGORIES, PRODUCTS, ProductItem } from "@/data/mockData";
+import {
+  CATEGORIES,
+  PRODUCTS,
+  ProductItem,
+  CategoryItem,
+} from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import { toPersianDigits } from "@/lib/utils";
 
@@ -17,6 +22,7 @@ function ProductsContent() {
   const initialQuery = searchParams.get("q") || "";
 
   const [allProducts, setAllProducts] = useState<ProductItem[]>(PRODUCTS);
+  const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedSize, setSelectedSize] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("popular");
@@ -38,11 +44,21 @@ function ProductsContent() {
         }
       })
       .catch(() => {});
+
+    fetch("/api/categories")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+        }
+      })
+      .catch(() => {});
   }, []);
 
-  const currentCatObj = CATEGORIES.find((c) => c.slug === selectedCategory);
+  const currentCatObj = categories.find((c) => c.slug === selectedCategory);
 
   const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return allProducts
       .filter((p) => {
         if (selectedCategory !== "all" && p.categorySlug !== selectedCategory) {
@@ -54,18 +70,21 @@ function ProductsContent() {
         ) {
           return false;
         }
-        if (
-          searchQuery.trim() !== "" &&
-          !p.title.includes(searchQuery.trim()) &&
-          !p.shortDesc.includes(searchQuery.trim())
-        ) {
-          return false;
+        if (q !== "") {
+          const hay = `${p.title} ${p.shortDesc} ${p.description} ${p.categoryName}`.toLowerCase();
+          if (!hay.includes(q)) return false;
         }
         return true;
       })
       .sort((a, b) => {
-        const priceA = a.variants[0]?.price || 0;
-        const priceB = b.variants[0]?.price || 0;
+        const priceA =
+          a.variants.length > 0
+            ? Math.min(...a.variants.map((v) => v.price))
+            : 0;
+        const priceB =
+          b.variants.length > 0
+            ? Math.min(...b.variants.map((v) => v.price))
+            : 0;
         if (sortBy === "cheapest") return priceA - priceB;
         if (sortBy === "expensive") return priceB - priceA;
         return b.rating - a.rating;
@@ -115,7 +134,7 @@ function ProductsContent() {
             className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-semibold text-[#5A4A50] border border-[#FBDDE5] focus:outline-none"
           >
             <option value="all">همه دسته‌ها</option>
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <option key={c.id} value={c.slug}>
                 {c.name}
               </option>

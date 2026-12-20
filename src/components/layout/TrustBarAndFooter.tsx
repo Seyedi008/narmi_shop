@@ -1,4 +1,6 @@
-import React from "react";
+"use client";
+
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Truck,
@@ -9,9 +11,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/SocialIcons";
-import { CATEGORIES, STORE_CONFIG } from "@/data/mockData";
+import { CATEGORIES, STORE_CONFIG, CategoryItem } from "@/data/mockData";
+import { useCart } from "@/context/CartContext";
+import { toPersianDigits } from "@/lib/utils";
 
 export function TrustBar() {
+  const { storeSettings } = useCart();
+
   const items = [
     {
       icon: Truck,
@@ -20,7 +26,7 @@ export function TrustBar() {
     },
     {
       icon: RefreshCw,
-      title: "۴۸ ساعت ضمانت تعویض سایز",
+      title: `${toPersianDigits(storeSettings.returnWindowHours)} ساعت ضمانت تعویض سایز`,
       desc: "تعویض آسان پس از تحویل سفارش",
     },
     {
@@ -58,6 +64,18 @@ export function TrustBar() {
 }
 
 export function Footer() {
+  const { storeSettings } = useCart();
+  const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
+
+  useEffect(() => {
+    fetch("/api/categories")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) setCategories(data);
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <footer className="mt-16 border-t border-[#FBDDE5] bg-[#FFF9F9] pt-12 pb-8 text-[#5A4A50]">
       <div className="mx-auto w-[94%] max-w-[1440px]">
@@ -112,7 +130,7 @@ export function Footer() {
               دسته‌بندی محصولات
             </h4>
             <ul className="space-y-2.5 text-sm">
-              {CATEGORIES.map((cat) => (
+              {categories.map((cat) => (
                 <li key={cat.id}>
                   <Link
                     href={`/products?category=${cat.slug}`}
@@ -144,7 +162,8 @@ export function Footer() {
                   href="/about"
                   className="hover:text-[#EF7FA3] transition-colors"
                 >
-                  شرایط ارسال و تعویض ۴۸ ساعته
+                  شرایط ارسال و تعویض{" "}
+                  {toPersianDigits(storeSettings.returnWindowHours)} ساعته
                 </Link>
               </li>
               <li>

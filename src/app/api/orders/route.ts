@@ -1,33 +1,93 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { STORE_CONFIG } from "@/data/mockData";
+import { getAuthenticatedUser, isAdminAuthenticated } from "@/lib/session";
+import {
+  isValidIranPhone,
+  isValidPostalCode,
+  normalizeDigits,
+} from "@/lib/utils";
+
+const ALLOWED_ORDER_STATUSES = [
+  "registered",
+  "preparing",
+  "shipped",
+  "delivered",
+  "cancelled",
+  "returned",
+] as const;
 
 export async function GET(req: Request) {
   try {
+    const isAdmin = await isAdminAuthenticated();
     const { searchParams } = new URL(req.url);
-    const phone = searchParams.get("phone");
+    const phoneParam = searchParams.get("phone");
 
-    const orders = await prisma.order.findMany({
-      where: phone ? { phone } : undefined,
-      include: {
-        items: {
-          include: {
-            variant: {
-              include: { product: true },
+    const orderInclude = {
+      items: {
+        include: {
+          variant: {
+            include: {
+              product: {
+                include: {
+                  images: { orderBy: { order: "asc" as const } },
+                },
+              },
             },
           },
         },
       },
+    };
+
+    if (isAdmin) {
+      const orders = await prisma.order.findMany({
+        where: phoneParam ? { phone: phoneParam } : undefined,
+        include: orderInclude,
+        orderBy: { createdAt: "desc" },
+      });
+      return NextResponse.json(orders);
+    }
+
+    const user = await getAuthenticatedUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "لطفاً وارد حساب کاربری شوید" },
+        { status: 401 }
+      );
+    }
+
+    const addresses = await prisma.address.findMany({
+      where: { userId: user.id },
+      select: { phone: true },
+    });
+
+    const userPhones = Array.from(
+      new Set([user.phone, ...addresses.map((a) => a.phone)])
+    );
+
+    const orders = await prisma.order.findMany({
+      where: { phone: { in: userPhones } },
+      include: orderInclude,
       orderBy: { createdAt: "desc" },
     });
 
     return NextResponse.json(orders);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
+    const user = await getAuthenticatedUser();
+    if (!user) {
+      return NextResponse.json(
+        { error: "لطفاً ابتدا وارد حساب کاربری شوید" },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const {
       customerName,
@@ -37,56 +97,167 @@ export async function POST(req: Request) {
       address,
       postalCode,
       items,
-      subtotal,
-      shippingCost,
-      discount,
-      total,
+      discountCode,
     } = body;
+
+    if (
+      !customerName?.trim() ||
+      !phone?.trim() ||
+      !province?.trim() ||
+      !city?.trim() ||
+      !address?.trim() ||
+      !postalCode?.trim()
+    ) {
+      return NextResponse.json(
+        { error: "لطفاً تمام اطلاعات آدرس و کد پستی را تکمیل کنید" },
+        { status: 400 }
+      );
+    }
+
+    const cleanPhone = normalizeDigits(String(phone).trim());
+    if (!isValidIranPhone(cleanPhone)) {
+      return NextResponse.json(
+        { error: "شماره تماس معتبر نیست" },
+        { status: 400 }
+      );
+    }
+
+    const cleanPostalCode = normalizeDigits(String(postalCode).trim());
+    if (!isValidPostalCode(cleanPostalCode)) {
+      return NextResponse.json(
+        { error: "کد پستی باید ۱۰ رقم باشد" },
+        { status: 400 }
+      );
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return NextResponse.json(
+        { error: "سبد خرید شما خالی است" },
+        { status: 400 }
+      );
+    }
+
+    const normalizedItems = items.map((it: { variantId?: string; quantity?: number }) => ({
+      variantId: String(it.variantId || ""),
+      quantity: Math.floor(Number(it.quantity) || 0),
+    }));
+
+    if (
+      normalizedItems.some((it) => !it.variantId || it.quantity <= 0)
+    ) {
+      return NextResponse.json(
+        { error: "اطلاعات اقلام سفارش نامعتبر است" },
+        { status: 400 }
+      );
+    }
 
     const orderNumber = `NR-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const createdOrder = await prisma.$transaction(async (tx) => {
-      const order = await tx.order.create({
-        data: {
-          orderNumber,
-          customerName,
-          phone,
-          province,
-          city,
-          address,
-          postalCode: postalCode || null,
-          subtotal,
-          shippingCost,
-          discount,
-          total,
-          status: "preparing",
-          items: {
-            create: items.map((item: any) => ({
-              variantId: item.variantId,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-            })),
-          },
-        },
+      const variantIds = normalizedItems.map((it) => it.variantId);
+      const dbVariants = await tx.productVariant.findMany({
+        where: { id: { in: variantIds } },
+        include: { product: { select: { title: true } } },
       });
 
-      for (const item of items) {
-        await tx.productVariant.update({
-          where: { id: item.variantId },
-          data: {
-            stock: {
-              decrement: item.quantity,
-            },
-          },
+      const variantMap = new Map(dbVariants.map((v) => [v.id, v]));
+
+      let computedSubtotal = 0;
+      const orderItemsCreate: {
+        variantId: string;
+        quantity: number;
+        unitPrice: number;
+      }[] = [];
+
+      for (const item of normalizedItems) {
+        const variant = variantMap.get(item.variantId);
+        if (!variant || variant.colorHex === "__archived__") {
+          throw new Error("یکی از محصولات سبد خرید دیگر موجود نیست");
+        }
+        if (variant.stock < item.quantity) {
+          throw new Error(
+            `موجودی «${variant.product.title} - ${variant.colorName} (${variant.size})» کافی نیست (موجودی فعلی: ${variant.stock})`
+          );
+        }
+
+        const updatedStock = await tx.productVariant.updateMany({
+          where: { id: variant.id, stock: { gte: item.quantity } },
+          data: { stock: { decrement: item.quantity } },
+        });
+        if (updatedStock.count === 0) {
+          throw new Error(
+            `موجودی «${variant.product.title} - ${variant.colorName}» هم‌اکنون به پایان رسیده است`
+          );
+        }
+
+        computedSubtotal += variant.price * item.quantity;
+        orderItemsCreate.push({
+          variantId: variant.id,
+          quantity: item.quantity,
+          unitPrice: variant.price,
         });
       }
 
-      return order;
+      const settings = await tx.storeSettings.findUnique({ where: { id: 1 } });
+      const freeThreshold =
+        settings?.freeShippingThreshold ?? STORE_CONFIG.freeShippingThreshold;
+      const flatShipping =
+        settings?.shippingCost ?? STORE_CONFIG.shippingCost;
+      const discountPct =
+        settings?.firstOrderDiscountPct ?? STORE_CONFIG.firstOrderDiscountPct;
+
+      const cleanCode = String(discountCode || "").trim().toUpperCase();
+      const computedDiscount =
+        cleanCode === "NARMI10"
+          ? Math.round((computedSubtotal * discountPct) / 100)
+          : 0;
+
+      const computedShipping =
+        computedSubtotal >= freeThreshold ? 0 : flatShipping;
+
+      const computedTotal = Math.max(
+        0,
+        computedSubtotal - computedDiscount + computedShipping
+      );
+
+      return tx.order.create({
+        data: {
+          orderNumber,
+          customerName: String(customerName).trim(),
+          phone: cleanPhone,
+          province: String(province).trim(),
+          city: String(city).trim(),
+          address: String(address).trim(),
+          postalCode: cleanPostalCode,
+          subtotal: computedSubtotal,
+          shippingCost: computedShipping,
+          discount: computedDiscount,
+          total: computedTotal,
+          status: "preparing",
+          items: {
+            create: orderItemsCreate,
+          },
+        },
+        include: {
+          items: {
+            include: {
+              variant: {
+                include: { product: true },
+              },
+            },
+          },
+        },
+      });
     });
 
     return NextResponse.json(createdOrder, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "خطا در ثبت سفارش";
+    const status = message.includes("موجودی") || message.includes("موجود نیست")
+      ? 400
+      : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }
 
@@ -103,8 +274,26 @@ export async function PATCH(req: Request) {
     }
 
     if (userCancel) {
-      const existing = await prisma.order.findUnique({ where: { id } });
-      if (!existing) {
+      const user = await getAuthenticatedUser();
+      if (!user) {
+        return NextResponse.json(
+          { error: "لطفاً وارد حساب کاربری شوید" },
+          { status: 401 }
+        );
+      }
+
+      const addresses = await prisma.address.findMany({
+        where: { userId: user.id },
+        select: { phone: true },
+      });
+      const userPhones = new Set([user.phone, ...addresses.map((a) => a.phone)]);
+
+      const existing = await prisma.order.findUnique({
+        where: { id },
+        include: { items: true },
+      });
+
+      if (!existing || !userPhones.has(existing.phone)) {
         return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 });
       }
       if (!["registered", "preparing"].includes(existing.status)) {
@@ -114,23 +303,77 @@ export async function PATCH(req: Request) {
         );
       }
 
-      const cancelled = await prisma.order.update({
-        where: { id },
-        data: { status: "cancelled" },
+      const cancelled = await prisma.$transaction(async (tx) => {
+        for (const item of existing.items) {
+          await tx.productVariant.update({
+            where: { id: item.variantId },
+            data: { stock: { increment: item.quantity } },
+          });
+        }
+        return tx.order.update({
+          where: { id },
+          data: { status: "cancelled" },
+        });
       });
+
       return NextResponse.json(cancelled);
     }
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: {
-        ...(status !== undefined ? { status } : {}),
-        ...(trackingCode !== undefined ? { trackingCode } : {}),
-      },
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
+    if (
+      status !== undefined &&
+      !ALLOWED_ORDER_STATUSES.includes(
+        status as (typeof ALLOWED_ORDER_STATUSES)[number]
+      )
+    ) {
+      return NextResponse.json(
+        { error: "وضعیت سفارش نامعتبر است" },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id },
+        include: { items: true },
+      });
+      if (!existing) {
+        throw new Error("سفارش یافت نشد");
+      }
+
+      if (status !== undefined && status !== existing.status) {
+        if (status === "cancelled" && existing.status !== "cancelled") {
+          for (const item of existing.items) {
+            await tx.productVariant.update({
+              where: { id: item.variantId },
+              data: { stock: { increment: item.quantity } },
+            });
+          }
+        } else if (existing.status === "cancelled" && status !== "cancelled") {
+          for (const item of existing.items) {
+            await tx.productVariant.update({
+              where: { id: item.variantId },
+              data: { stock: { decrement: item.quantity } },
+            });
+          }
+        }
+      }
+
+      return tx.order.update({
+        where: { id },
+        data: {
+          ...(status !== undefined ? { status } : {}),
+          ...(trackingCode !== undefined ? { trackingCode } : {}),
+        },
+      });
     });
 
     return NextResponse.json(updated);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

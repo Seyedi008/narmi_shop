@@ -37,7 +37,22 @@ import { formatPrice, toPersianDigits } from "@/lib/utils";
 interface ModelFormItem {
   name: string;
   image: string;
+  price: string;
+  discountType: "amount" | "percent";
+  discountValue: string;
+  inStock: boolean;
+  stock: string;
 }
+
+const createDefaultModel = (): ModelFormItem => ({
+  name: "",
+  image: "",
+  price: "490000",
+  discountType: "amount",
+  discountValue: "0",
+  inStock: true,
+  stock: "10",
+});
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   registered: {
@@ -51,6 +66,7 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
     color: "bg-[#E3F4E8] text-[#2E8B57]",
   },
   cancelled: { label: "لغو شده", color: "bg-rose-100 text-rose-700" },
+  returned: { label: "مرجوع شده", color: "bg-orange-100 text-orange-800" },
 };
 
 const TICKET_TYPE_LABELS: Record<string, { label: string; color: string }> = {
@@ -92,18 +108,11 @@ export default function AdminPage() {
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState(CATEGORIES[0].slug);
-  const [newPrice, setNewPrice] = useState("490000");
-  const [discountType, setDiscountType] = useState<"amount" | "percent">(
-    "amount"
-  );
-  const [discountValue, setDiscountValue] = useState("0");
   const [newDescription, setNewDescription] = useState("");
-  const [inStock, setInStock] = useState(true);
-  const [newStock, setNewStock] = useState("10");
   const [selectedSizes, setSelectedSizes] = useState<string[]>(["S", "M", "L"]);
   const [modelCount, setModelCount] = useState(1);
   const [models, setModels] = useState<ModelFormItem[]>([
-    { name: "", image: "" },
+    createDefaultModel(),
   ]);
   const [uploadingModelIdx, setUploadingModelIdx] = useState<number | null>(
     null
@@ -302,6 +311,9 @@ export default function AdminPage() {
     if (res.ok) {
       await loadAdminData();
       showToast("دسته‌بندی و محصولات آن حذف شدند");
+    } else {
+      const data = await res.json().catch(() => null);
+      showToast(data?.error || "خطا در حذف دسته‌بندی");
     }
   };
 
@@ -313,10 +325,9 @@ export default function AdminPage() {
       if (count > prev.length) {
         return [
           ...prev,
-          ...Array.from({ length: count - prev.length }, () => ({
-            name: "",
-            image: "",
-          })),
+          ...Array.from({ length: count - prev.length }, () =>
+            createDefaultModel()
+          ),
         ];
       }
       return prev.slice(0, count);
@@ -340,6 +351,8 @@ export default function AdminPage() {
           prev.map((m, i) => (i === idx ? { ...m, image: data.url } : m))
         );
         showToast(`تصویر مدل ${toPersianDigits(idx + 1)} آپلود شد 📸`);
+      } else {
+        showToast(data?.error || "خطا در آپلود تصویر");
       }
     } finally {
       setUploadingModelIdx(null);
@@ -349,48 +362,50 @@ export default function AdminPage() {
   const resetProductForm = () => {
     setEditingProductId(null);
     setNewTitle("");
-    setNewPrice("490000");
-    setDiscountType("amount");
-    setDiscountValue("0");
     setNewDescription("");
-    setInStock(true);
-    setNewStock("10");
     setSelectedSizes(["S", "M", "L"]);
     setModelCount(1);
-    setModels([{ name: "", image: "" }]);
+    setModels([createDefaultModel()]);
   };
 
   const handleStartEditProduct = (prod: ProductItem) => {
     setEditingProductId(prod.id);
     setNewTitle(prod.title);
     setNewCategory(prod.categorySlug);
-
-    const v0 = prod.variants[0];
-    const hasDiscount = Boolean(v0?.originalPrice && v0.originalPrice > v0.price);
-    setNewPrice(String(hasDiscount ? v0.originalPrice : v0?.price || 490000));
-    setDiscountType("amount");
-    setDiscountValue(
-      String(hasDiscount ? (v0.originalPrice as number) - v0.price : 0)
-    );
-
     setNewDescription(prod.description || prod.shortDesc || "");
-    const totalStock = prod.variants.reduce((s, v) => s + v.stock, 0);
-    setInStock(totalStock > 0);
-    setNewStock(String(totalStock > 0 ? v0?.stock || 10 : 10));
 
     const uniqueSizes = Array.from(new Set(prod.variants.map((v) => v.size)));
     setSelectedSizes(uniqueSizes.length > 0 ? uniqueSizes : ["فری‌سایز"]);
 
-    const uniqueModels = Array.from(
-      new Map(prod.variants.map((v) => [v.colorName, v])).values()
+    const uniqueModelNames = Array.from(
+      new Set(prod.variants.map((v) => v.colorName))
     );
-    const loadedModels = uniqueModels.map((m, idx) => ({
-      name: m.colorName,
-      image: prod.images[idx] || prod.images[0] || "",
-    }));
+    const loadedModels: ModelFormItem[] = uniqueModelNames.map(
+      (modelName, idx) => {
+        const modelVariants = prod.variants.filter(
+          (v) => v.colorName === modelName
+        );
+        const v0 = modelVariants[0];
+        const hasDiscount = Boolean(
+          v0?.originalPrice && v0.originalPrice > v0.price
+        );
+        const modelTotalStock = modelVariants.reduce((s, v) => s + v.stock, 0);
+        return {
+          name: modelName,
+          image: prod.images[idx] || prod.images[0] || "",
+          price: String(hasDiscount ? v0.originalPrice : v0?.price || 490000),
+          discountType: "amount",
+          discountValue: String(
+            hasDiscount ? (v0.originalPrice as number) - v0.price : 0
+          ),
+          inStock: modelTotalStock > 0,
+          stock: String(modelTotalStock > 0 ? v0?.stock || 10 : 10),
+        };
+      }
+    );
     setModelCount(loadedModels.length || 1);
     setModels(
-      loadedModels.length > 0 ? loadedModels : [{ name: "", image: "" }]
+      loadedModels.length > 0 ? loadedModels : [createDefaultModel()]
     );
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -402,6 +417,11 @@ export default function AdminPage() {
       return;
     }
 
+    if (models.some((m) => (Number(m.price) || 0) <= 0)) {
+      showToast("لطفاً قیمت معتبر برای تمام مدل‌ها وارد کنید");
+      return;
+    }
+
     const isEditing = Boolean(editingProductId);
     const res = await fetch("/api/products", {
       method: isEditing ? "PUT" : "POST",
@@ -410,14 +430,17 @@ export default function AdminPage() {
         ...(isEditing ? { id: editingProductId } : {}),
         title: newTitle.trim(),
         categorySlug: newCategory,
-        price: Number(newPrice),
-        discountType,
-        discountValue: Number(discountValue) || 0,
         description: newDescription,
-        models,
+        models: models.map((m) => ({
+          name: m.name,
+          image: m.image,
+          price: Number(m.price) || 0,
+          discountType: m.discountType,
+          discountValue: Number(m.discountValue) || 0,
+          inStock: m.inStock,
+          stock: Number(m.stock) || 0,
+        })),
         sizes: selectedSizes,
-        inStock,
-        stock: Number(newStock),
       }),
     });
 
@@ -426,7 +449,8 @@ export default function AdminPage() {
       await loadAdminData();
       showToast(isEditing ? "محصول ویرایش شد ✅" : "محصول ثبت شد ✨");
     } else {
-      showToast("خطا در ذخیره محصول");
+      const data = await res.json().catch(() => null);
+      showToast(data?.error || "خطا در ذخیره محصول");
     }
   };
 
@@ -437,6 +461,9 @@ export default function AdminPage() {
       if (editingProductId === id) resetProductForm();
       await loadAdminData();
       showToast("محصول حذف شد");
+    } else {
+      const data = await res.json().catch(() => null);
+      showToast(data?.error || "خطا در حذف محصول");
     }
   };
 
@@ -565,15 +592,21 @@ export default function AdminPage() {
     field: "status" | "trackingCode",
     value: string
   ) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, [field]: value } : o))
-    );
-    await fetch("/api/orders", {
+    const res = await fetch("/api/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: orderId, [field]: value }),
     });
-    showToast("تغییرات سفارش ذخیره شد ✅");
+    if (res.ok) {
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, [field]: value } : o))
+      );
+      showToast("تغییرات سفارش ذخیره شد ✅");
+    } else {
+      const data = await res.json().catch(() => null);
+      showToast(data?.error || "خطا در به‌روزرسانی سفارش");
+      await loadAdminData();
+    }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
@@ -633,16 +666,8 @@ export default function AdminPage() {
   }
 
   const totalSales = orders
-    .filter((o) => o.status !== "cancelled")
+    .filter((o) => o.status !== "cancelled" && o.status !== "returned")
     .reduce((sum, o) => sum + o.total, 0);
-
-  const previewBase = Math.max(0, Number(newPrice) || 0);
-  const previewVal = Math.max(0, Number(discountValue) || 0);
-  const previewDiscountAmount =
-    discountType === "percent"
-      ? Math.round((previewBase * Math.min(100, previewVal)) / 100)
-      : previewVal;
-  const previewFinal = Math.max(0, previewBase - previewDiscountAmount);
 
   return (
     <div className="min-h-screen bg-[#FFF1F3] text-[#5A4A50]">
@@ -995,159 +1020,224 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-2.5">
+                <div className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-3">
                   <p className="text-xs font-bold text-[#7A3550]">
-                    مشخصات هر مدل ({toPersianDigits(modelCount)} مورد):
+                    مشخصات، قیمت و موجودی هر مدل ({toPersianDigits(modelCount)}{" "}
+                    مورد):
                   </p>
-                  {models.map((m, idx) => (
-                    <div
-                      key={idx}
-                      className="flex flex-wrap items-center gap-3 rounded-xl bg-white p-2.5 border border-[#FBDDE5]"
-                    >
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FBDDE5] text-xs font-bold text-[#7A3550]">
-                        {toPersianDigits(idx + 1)}
-                      </span>
-                      <input
-                        type="text"
-                        value={m.name}
-                        onChange={(e) =>
-                          setModels((prev) =>
-                            prev.map((item, i) =>
-                              i === idx
-                                ? { ...item, name: e.target.value }
-                                : item
-                            )
-                          )
-                        }
-                        placeholder={`عنوان مدل ${toPersianDigits(idx + 1)}`}
-                        className="flex-1 min-w-[160px] rounded-lg bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5]"
-                      />
-                      {m.image && (
-                        <img
-                          src={m.image}
-                          alt={`مدل ${idx + 1}`}
-                          className="h-10 w-10 rounded-lg object-cover"
-                        />
-                      )}
-                      <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#FBDDE5] px-3 py-2 text-xs font-bold text-[#7A3550] cursor-pointer">
-                        <Upload className="h-3.5 w-3.5" />
-                        <span>
-                          {uploadingModelIdx === idx
-                            ? "آپلود..."
-                            : m.image
-                            ? "تغییر عکس"
-                            : "آپلود عکس"}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => handleModelImageUpload(idx, e)}
-                          className="hidden"
-                        />
-                      </label>
-                    </div>
-                  ))}
-                </div>
+                  {models.map((m, idx) => {
+                    const mBase = Math.max(0, Number(m.price) || 0);
+                    const mDiscVal = Math.max(0, Number(m.discountValue) || 0);
+                    const mDiscAmount =
+                      m.discountType === "percent"
+                        ? Math.round((mBase * Math.min(100, mDiscVal)) / 100)
+                        : mDiscVal;
+                    const mFinal = Math.max(0, mBase - mDiscAmount);
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                      قیمت اصلی (تومان)
-                    </label>
-                    <input
-                      type="number"
-                      value={newPrice}
-                      onChange={(e) => setNewPrice(e.target.value)}
-                      className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
-                    />
-                  </div>
-                  <div>
-                    <label className="flex items-center gap-1 text-[11px] font-bold text-[#7A3550] mb-1">
-                      <Tag className="h-3 w-3 text-[#EF7FA3]" />
-                      نوع تخفیف
-                    </label>
-                    <select
-                      value={discountType}
-                      onChange={(e) =>
-                        setDiscountType(e.target.value as "amount" | "percent")
-                      }
-                      className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] font-bold text-[#7A3550]"
-                    >
-                      <option value="amount">مبلغی (تومان)</option>
-                      <option value="percent">درصدی (٪)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                      {discountType === "percent"
-                        ? "درصد تخفیف (۰ تا ۱۰۰)"
-                        : "مبلغ تخفیف (تومان)"}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={discountType === "percent" ? 100 : undefined}
-                      value={discountValue}
-                      onChange={(e) => setDiscountValue(e.target.value)}
-                      className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                      وضعیت موجودی
-                    </label>
-                    <select
-                      value={inStock ? "available" : "unavailable"}
-                      onChange={(e) =>
-                        setInStock(e.target.value === "available")
-                      }
-                      className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] font-bold text-[#7A3550]"
-                    >
-                      <option value="available">موجود</option>
-                      <option value="unavailable">ناموجود</option>
-                    </select>
-                  </div>
-                </div>
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded-2xl bg-white p-3.5 border border-[#FBDDE5] space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FBDDE5] text-xs font-bold text-[#7A3550]">
+                            {toPersianDigits(idx + 1)}
+                          </span>
+                          <input
+                            type="text"
+                            value={m.name}
+                            onChange={(e) =>
+                              setModels((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? { ...item, name: e.target.value }
+                                    : item
+                                )
+                              )
+                            }
+                            placeholder={`عنوان مدل ${toPersianDigits(
+                              idx + 1
+                            )} (مثلاً: صورتی پاستلی)`}
+                            className="flex-1 min-w-[160px] rounded-lg bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5]"
+                          />
+                          {m.image && (
+                            <img
+                              src={m.image}
+                              alt={`مدل ${idx + 1}`}
+                              className="h-10 w-10 rounded-lg object-cover border border-[#FBDDE5]"
+                            />
+                          )}
+                          <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#FBDDE5] px-3 py-2 text-xs font-bold text-[#7A3550] cursor-pointer">
+                            <Upload className="h-3.5 w-3.5" />
+                            <span>
+                              {uploadingModelIdx === idx
+                                ? "آپلود..."
+                                : m.image
+                                ? "تغییر عکس"
+                                : "آپلود عکس"}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => handleModelImageUpload(idx, e)}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
 
-                <div className="flex flex-wrap items-center gap-4">
-                  {inStock && (
-                    <div className="w-40">
-                      <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                        تعداد موجودی هر سایز
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={newStock}
-                        onChange={(e) => setNewStock(e.target.value)}
-                        className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2 text-xs border border-[#FBDDE5]"
-                      />
-                    </div>
-                  )}
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                              قیمت این مدل (تومان) *
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={m.price}
+                              onChange={(e) =>
+                                setModels((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, price: e.target.value }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-full rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5]"
+                            />
+                          </div>
 
-                  {previewDiscountAmount > 0 && (
-                    <div className="inline-flex items-center gap-3 rounded-xl bg-[#E3F4E8] px-4 py-2 text-xs font-bold text-[#2E8B57] mt-4">
-                      <span>پیش‌نمایش قیمت:</span>
-                      <span className="line-through text-[#75646B]">
-                        {formatPrice(previewBase)}
-                      </span>
-                      <span className="text-[#7A3550]">
-                        {formatPrice(previewFinal)}
-                      </span>
-                      <span>
-                        (
-                        {discountType === "percent"
-                          ? `${toPersianDigits(previewVal)}٪`
-                          : formatPrice(previewDiscountAmount)}{" "}
-                        تخفیف)
-                      </span>
-                    </div>
-                  )}
+                          <div>
+                            <label className="flex items-center gap-1 text-[11px] font-bold text-[#7A3550] mb-1">
+                              <Tag className="h-3 w-3 text-[#EF7FA3]" />
+                              نوع تخفیف
+                            </label>
+                            <select
+                              value={m.discountType}
+                              onChange={(e) =>
+                                setModels((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? {
+                                          ...item,
+                                          discountType: e.target.value as
+                                            | "amount"
+                                            | "percent",
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-full rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5] font-bold text-[#7A3550]"
+                            >
+                              <option value="amount">مبلغی (تومان)</option>
+                              <option value="percent">درصدی (٪)</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                              {m.discountType === "percent"
+                                ? "درصد تخفیف (۰ تا ۱۰۰)"
+                                : "مبلغ تخفیف (تومان)"}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={m.discountType === "percent" ? 100 : undefined}
+                              value={m.discountValue}
+                              onChange={(e) =>
+                                setModels((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? {
+                                          ...item,
+                                          discountValue: e.target.value,
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-full rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                              وضعیت موجودی
+                            </label>
+                            <select
+                              value={m.inStock ? "available" : "unavailable"}
+                              onChange={(e) =>
+                                setModels((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? {
+                                          ...item,
+                                          inStock:
+                                            e.target.value === "available",
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                              className="w-full rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5] font-bold text-[#7A3550]"
+                            >
+                              <option value="available">موجود</option>
+                              <option value="unavailable">ناموجود</option>
+                            </select>
+                          </div>
+
+                          {m.inStock && (
+                            <div>
+                              <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                                تعداد موجودی هر سایز
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                value={m.stock}
+                                onChange={(e) =>
+                                  setModels((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, stock: e.target.value }
+                                        : item
+                                    )
+                                  )
+                                }
+                                className="w-full rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5]"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        {mDiscAmount > 0 && (
+                          <div className="inline-flex flex-wrap items-center gap-2 rounded-xl bg-[#E3F4E8] px-3 py-1.5 text-[11px] font-bold text-[#2E8B57]">
+                            <span>قیمت نهایی مدل:</span>
+                            <span className="line-through text-[#75646B]">
+                              {formatPrice(mBase)}
+                            </span>
+                            <span className="text-[#7A3550]">
+                              {formatPrice(mFinal)}
+                            </span>
+                            <span>
+                              (
+                              {m.discountType === "percent"
+                                ? `${toPersianDigits(mDiscVal)}٪`
+                                : formatPrice(mDiscAmount)}{" "}
+                              تخفیف)
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                    توضیحات محصول
+                    توضیحات کلی محصول (برای کل محصول اعمال می‌شود)
                   </label>
                   <textarea
                     rows={3}
@@ -1208,6 +1298,11 @@ export default function AdminPage() {
                         (s, v) => s + v.stock,
                         0
                       );
+                      const prices = prod.variants.map((v) => v.price);
+                      const minPrice =
+                        prices.length > 0 ? Math.min(...prices) : 0;
+                      const maxPrice =
+                        prices.length > 0 ? Math.max(...prices) : 0;
                       const v0 = prod.variants[0];
                       return (
                         <tr key={prod.id}>
@@ -1223,12 +1318,22 @@ export default function AdminPage() {
                           </td>
                           <td className="py-3.5">{prod.categoryName}</td>
                           <td className="py-3.5 font-semibold text-[#7A3550]">
-                            {v0?.originalPrice && v0.originalPrice > v0.price && (
-                              <span className="block text-[10px] text-[#75646B] line-through">
-                                {formatPrice(v0.originalPrice)}
+                            {minPrice === maxPrice ? (
+                              <>
+                                {v0?.originalPrice &&
+                                  v0.originalPrice > v0.price && (
+                                    <span className="block text-[10px] text-[#75646B] line-through">
+                                      {formatPrice(v0.originalPrice)}
+                                    </span>
+                                  )}
+                                {formatPrice(minPrice)}
+                              </>
+                            ) : (
+                              <span>
+                                {formatPrice(minPrice)} تا{" "}
+                                {formatPrice(maxPrice)}
                               </span>
                             )}
-                            {formatPrice(v0?.price || 0)}
                           </td>
                           <td className="py-3.5">
                             {totalStock > 0 ? (
@@ -1679,6 +1784,7 @@ export default function AdminPage() {
                               تحویل مشتری داده شد
                             </option>
                             <option value="cancelled">لغو شده</option>
+                            <option value="returned">مرجوع شده</option>
                           </select>
                           <div className="flex items-center gap-1 rounded-xl bg-[#FFF1F3] px-3 py-1.5 border border-[#FBDDE5]">
                             <Truck className="h-4 w-4 text-[#EF7FA3]" />
@@ -1697,6 +1803,30 @@ export default function AdminPage() {
                             />
                           </div>
                         </div>
+                      </div>
+
+                      <div className="rounded-2xl bg-[#FFF1F3] p-3.5 text-xs space-y-2 border border-[#FBDDE5]">
+                        <p className="text-[#5A4A50]">
+                          <strong>آدرس ارسال:</strong> {order.province}،{" "}
+                          {order.city} — {order.address}
+                          {order.postalCode
+                            ? ` | کد پستی: ${toPersianDigits(order.postalCode)}`
+                            : ""}
+                        </p>
+                        {Array.isArray(order.items) && order.items.length > 0 && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {order.items.map((it: any) => (
+                              <span
+                                key={it.id}
+                                className="rounded-xl bg-white px-2.5 py-1 border border-[#FBDDE5] text-[11px] text-[#7A3550]"
+                              >
+                                {it.variant?.product?.title || "محصول"} —{" "}
+                                {it.variant?.colorName} ({it.variant?.size}) ×{" "}
+                                {toPersianDigits(it.quantity)}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

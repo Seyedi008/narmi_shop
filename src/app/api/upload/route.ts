@@ -3,6 +3,8 @@ import crypto from "crypto";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5MB
+
 export async function POST(req: Request) {
   try {
     const formData = await req.formData();
@@ -11,6 +13,20 @@ export async function POST(req: Request) {
     if (!file) {
       return NextResponse.json(
         { error: "هیچ فایلی انتخاب نشده است" },
+        { status: 400 }
+      );
+    }
+
+    if (!file.type || !file.type.startsWith("image/")) {
+      return NextResponse.json(
+        { error: "فقط فایل‌های تصویری مجاز هستند" },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { error: "حجم تصویر نباید بیشتر از ۵ مگابایت باشد" },
         { status: 400 }
       );
     }
@@ -63,10 +79,9 @@ export async function POST(req: Request) {
     await writeFile(path.join(uploadDir, fileName), buffer);
 
     return NextResponse.json({ url: `/uploads/${fileName}` });
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: error.message || "خطا در آپلود تصویر" },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "خطا در آپلود تصویر";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

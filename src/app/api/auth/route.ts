@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
-
-const SESSION_COOKIE = "narmi_user_session";
+import {
+  clearUserSessionCookie,
+  getAuthenticatedUser,
+  setUserSessionCookie,
+} from "@/lib/session";
+import { isValidIranPhone, normalizeDigits, validateUsername } from "@/lib/utils";
 
 function hashPassword(password: string) {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -23,28 +26,10 @@ function verifyPassword(password: string, stored: string) {
 // بررسی کاربر لاگین‌شده
 export async function GET() {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get(SESSION_COOKIE)?.value;
-    if (!userId) {
-      return NextResponse.json({ user: null });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        fullName: true,
-        username: true,
-        phone: true,
-        createdAt: true,
-      },
-    });
-
+    const user = await getAuthenticatedUser();
     if (!user) {
-      cookieStore.delete(SESSION_COOKIE);
       return NextResponse.json({ user: null });
     }
-
     return NextResponse.json({ user });
   } catch {
     return NextResponse.json({ user: null });
@@ -58,29 +43,29 @@ export async function POST(req: Request) {
     const { action, fullName, username, phone, password, identifier } = body;
 
     if (action === "register") {
-      if (
-        !fullName?.trim() ||
-        !username?.trim() ||
-        !phone?.trim() ||
-        !password
-      ) {
+      if (!fullName?.trim() || !username || !phone?.trim() || !password) {
         return NextResponse.json(
           { error: "لطفاً تمام فیلدها را تکمیل کنید" },
           { status: 400 }
         );
       }
 
-      const cleanUsername = username.trim().toLowerCase();
-      const cleanPhone = phone.trim();
+      const usernameError = validateUsername(String(username));
+      if (usernameError) {
+        return NextResponse.json({ error: usernameError }, { status: 400 });
+      }
 
-      if (!/^09\d{9}$/.test(cleanPhone)) {
+      const cleanUsername = String(username).toLowerCase();
+      const cleanPhone = normalizeDigits(String(phone).trim());
+
+      if (!isValidIranPhone(cleanPhone)) {
         return NextResponse.json(
           { error: "شماره موبایل باید ۱۱ رقم و با 09 شروع شود" },
           { status: 400 }
         );
       }
 
-      if (password.length < 6) {
+      if (String(password).length < 6) {
         return NextResponse.json(
           { error: "رمز عبور باید حداقل ۶ کاراکتر باشد" },
           { status: 400 }
@@ -107,28 +92,23 @@ export async function POST(req: Request) {
 
       const created = await prisma.user.create({
         data: {
-          fullName: fullName.trim(),
+          fullName: String(fullName).trim(),
           username: cleanUsername,
           phone: cleanPhone,
-          password: hashPassword(password),
+          password: hashPassword(String(password)),
         },
         select: { id: true, fullName: true, username: true, phone: true },
       });
 
-      const cookieStore = await cookies();
-      cookieStore.set(SESSION_COOKIE, created.id, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 7,
-      });
-
+      await setUserSessionCookie(created.id);
       return NextResponse.json({ user: created }, { status: 201 });
     }
 
     // action === "login"
-    const loginKey = (identifier || username || phone || "").trim().toLowerCase();
+    const loginKey = normalizeDigits(
+      String(identifier || username || phone || "").trim()
+    ).toLowerCase();
+
     if (!loginKey || !password) {
       return NextResponse.json(
         { error: "نام کاربری/موبایل و رمز عبور الزامی است" },
@@ -142,21 +122,14 @@ export async function POST(req: Request) {
       },
     });
 
-    if (!user || !verifyPassword(password, user.password)) {
+    if (!user || !verifyPassword(String(password), user.password)) {
       return NextResponse.json(
         { error: "نام کاربری/موبایل یا رمز عبور اشتباه است" },
         { status: 401 }
       );
     }
 
-    const cookieStore = await cookies();
-    cookieStore.set(SESSION_COOKIE, user.id, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    await setUserSessionCookie(user.id);
 
     return NextResponse.json({
       user: {
@@ -166,27 +139,24 @@ export async function POST(req: Request) {
         phone: user.phone,
       },
     });
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: error.message || "خطا در پردازش درخواست" },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "خطا در پردازش درخواست";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 // خروج از حساب کاربری
 export async function DELETE() {
-  const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE);
+  await clearUserSessionCookie();
   return NextResponse.json({ success: true });
 }
 
 // ویرایش اطلاعات حساب کاربری (PATCH)
 export async function PATCH(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const userId = cookieStore.get(SESSION_COOKIE)?.value;
-    if (!userId) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return NextResponse.json(
         { error: "لطفاً ابتدا وارد حساب کاربری شوید" },
         { status: 401 }
@@ -203,8 +173,8 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const cleanPhone = phone.trim();
-    if (!/^09\d{9}$/.test(cleanPhone)) {
+    const cleanPhone = normalizeDigits(String(phone).trim());
+    if (!isValidIranPhone(cleanPhone)) {
       return NextResponse.json(
         { error: "شماره موبایل باید ۱۱ رقم و با 09 شروع شود" },
         { status: 400 }
@@ -212,7 +182,7 @@ export async function PATCH(req: Request) {
     }
 
     const phoneOwner = await prisma.user.findFirst({
-      where: { phone: cleanPhone, NOT: { id: userId } },
+      where: { phone: cleanPhone, NOT: { id: user.id } },
     });
     if (phoneOwner) {
       return NextResponse.json(
@@ -221,32 +191,35 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const dataToUpdate: any = {
-      fullName: fullName.trim(),
+    const dataToUpdate: {
+      fullName: string;
+      phone: string;
+      password?: string;
+    } = {
+      fullName: String(fullName).trim(),
       phone: cleanPhone,
     };
 
-    if (newPassword && newPassword.trim().length > 0) {
-      if (newPassword.trim().length < 6) {
+    if (newPassword && String(newPassword).trim().length > 0) {
+      if (String(newPassword).trim().length < 6) {
         return NextResponse.json(
           { error: "رمز عبور جدید باید حداقل ۶ کاراکتر باشد" },
           { status: 400 }
         );
       }
-      dataToUpdate.password = hashPassword(newPassword.trim());
+      dataToUpdate.password = hashPassword(String(newPassword).trim());
     }
 
     const updated = await prisma.user.update({
-      where: { id: userId },
+      where: { id: user.id },
       data: dataToUpdate,
       select: { id: true, fullName: true, username: true, phone: true },
     });
 
     return NextResponse.json({ user: updated });
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: error.message || "خطا در ویرایش اطلاعات" },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : "خطا در ویرایش اطلاعات";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -9,7 +9,6 @@ import ProductCard from "@/components/product/ProductCard";
 import {
   CATEGORIES,
   PRODUCTS,
-  STORE_CONFIG,
   ProductItem,
   CategoryItem,
 } from "@/data/mockData";
@@ -17,7 +16,7 @@ import { useCart } from "@/context/CartContext";
 import { formatPrice, toPersianDigits } from "@/lib/utils";
 
 export default function HomePage() {
-  const { addToCart } = useCart();
+  const { addToCart, storeSettings } = useCart();
   const [products, setProducts] = useState<ProductItem[]>(PRODUCTS);
   const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
 
@@ -71,12 +70,12 @@ export default function HomePage() {
 
                 <div className="flex flex-wrap items-center gap-2.5 pt-2">
                   <span className="rounded-full bg-[#FFF9F9] px-3.5 py-1.5 text-xs font-semibold text-[#7A3550] border border-[#FBDDE5]">
-                    {toPersianDigits(STORE_CONFIG.firstOrderDiscountPct)}٪ تخفیف
+                    {toPersianDigits(storeSettings.firstOrderDiscountPct)}٪ تخفیف
                     خرید اول
                   </span>
                   <span className="rounded-full bg-[#FFF9F9] px-3.5 py-1.5 text-xs font-semibold text-[#7A3550] border border-[#FBDDE5]">
                     ارسال رایگان بالای{" "}
-                    {formatPrice(STORE_CONFIG.freeShippingThreshold)}
+                    {formatPrice(storeSettings.freeShippingThreshold)}
                   </span>
                 </div>
               </div>

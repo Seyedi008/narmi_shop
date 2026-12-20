@@ -19,12 +19,24 @@ import {
   Plus,
   Save,
   Package,
+  X,
+  ChevronLeft,
+  Calendar,
+  Truck,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
 import { ProductItem, PRODUCTS } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
-import { formatPrice, toPersianDigits } from "@/lib/utils";
+import {
+  formatPersianDate,
+  formatPrice,
+  isValidIranPhone,
+  isValidPostalCode,
+  normalizeDigits,
+  toPersianDigits,
+  validateUsername,
+} from "@/lib/utils";
 
 interface AuthUser {
   id: string;
@@ -43,6 +55,42 @@ interface AddressItem {
   postalCode: string;
   fullAddress: string;
   isDefault: boolean;
+}
+
+interface OrderItemDetail {
+  id: string;
+  quantity: number;
+  unitPrice: number;
+  variant?: {
+    id: string;
+    colorName: string;
+    size: string;
+    product?: {
+      id: string;
+      title: string;
+      slug: string;
+      images?: { url: string }[];
+    };
+  };
+}
+
+interface OrderDetail {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  phone: string;
+  province: string;
+  city: string;
+  address: string;
+  postalCode?: string | null;
+  subtotal: number;
+  shippingCost: number;
+  discount: number;
+  total: number;
+  status: string;
+  trackingCode?: string | null;
+  createdAt: string;
+  items?: OrderItemDetail[];
 }
 
 const ORDER_STATUS_LABEL: Record<string, string> = {
@@ -85,7 +133,8 @@ function AccountContent() {
   const [editPassword, setEditPassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<OrderDetail[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
   const [orderFilter, setOrderFilter] = useState<
     "current" | "delivered" | "cancelled" | "returned"
   >("current");
@@ -106,6 +155,14 @@ function AccountContent() {
     setAuthTab(searchParams.get("tab") === "register" ? "register" : "login");
   }, [searchParams]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedOrder(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const loadDashboardData = async (currentUser: AuthUser) => {
     setEditName(currentUser.fullName);
     setEditPhone(currentUser.phone);
@@ -119,15 +176,9 @@ function AccountContent() {
         fetch("/api/products"),
       ]);
       if (ordRes.ok) {
-        const allOrds = await ordRes.json();
-        if (Array.isArray(allOrds)) {
-          setOrders(
-            allOrds.filter(
-              (o: any) =>
-                o.phone === currentUser.phone ||
-                o.customerName === currentUser.fullName
-            )
-          );
+        const userOrders = await ordRes.json();
+        if (Array.isArray(userOrders)) {
+          setOrders(userOrders);
         }
       }
       if (addrRes.ok) setAddresses(await addrRes.json());
@@ -183,10 +234,34 @@ function AccountContent() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+
+    if (!fullName.trim()) {
+      setErrorMsg("نام و نام خانوادگی الزامی است");
+      return;
+    }
+
+    const usernameErr = validateUsername(username);
+    if (usernameErr) {
+      setErrorMsg(usernameErr);
+      return;
+    }
+
+    const cleanPhone = normalizeDigits(phone.trim());
+    if (!isValidIranPhone(cleanPhone)) {
+      setErrorMsg("شماره موبایل باید ۱۱ رقم و با 09 شروع شود");
+      return;
+    }
+
+    if (regPassword.length < 6) {
+      setErrorMsg("رمز عبور باید حداقل ۶ کاراکتر باشد");
+      return;
+    }
+
     if (regPassword !== regPasswordConfirm) {
       setErrorMsg("رمز عبور و تکرار آن مطابقت ندارند");
       return;
     }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/auth", {
@@ -195,8 +270,8 @@ function AccountContent() {
         body: JSON.stringify({
           action: "register",
           fullName: fullName.trim(),
-          username: username.trim(),
-          phone: phone.trim(),
+          username,
+          phone: cleanPhone,
           password: regPassword,
         }),
       });
@@ -229,13 +304,14 @@ function AccountContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName: editName.trim(),
-          phone: editPhone.trim(),
+          phone: normalizeDigits(editPhone.trim()),
           newPassword: editPassword.trim() || undefined,
         }),
       });
       const data = await res.json();
       if (res.ok && data.user) {
         setUser(data.user);
+        setEditPhone(data.user.phone);
         setEditPassword("");
         showToast("اطلاعات حساب کاربری با موفقیت ویرایش شد ✅");
       } else {
@@ -258,6 +334,9 @@ function AccountContent() {
       setOrders((prev) =>
         prev.map((o) => (o.id === orderId ? { ...o, status: "cancelled" } : o))
       );
+      setSelectedOrder((prev) =>
+        prev && prev.id === orderId ? { ...prev, status: "cancelled" } : prev
+      );
       showToast("سفارش شما با موفقیت لغو شد");
     } else {
       showToast(data.error || "امکان لغو سفارش وجود ندارد");
@@ -266,17 +345,42 @@ function AccountContent() {
 
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (
+      !addrTitle.trim() ||
+      !addrReceiver.trim() ||
+      !addrPhone.trim() ||
+      !addrProvince.trim() ||
+      !addrCity.trim() ||
+      !addrPostal.trim() ||
+      !addrFull.trim()
+    ) {
+      showToast("لطفاً تمام فیلدهای ضروری آدرس از جمله کد پستی را تکمیل کنید");
+      return;
+    }
+
+    const cleanPhone = normalizeDigits(addrPhone.trim());
+    if (!isValidIranPhone(cleanPhone)) {
+      showToast("شماره تماس باید ۱۱ رقم و با 09 شروع شود");
+      return;
+    }
+
+    const cleanPostal = normalizeDigits(addrPostal.trim());
+    if (!isValidPostalCode(cleanPostal)) {
+      showToast("کد پستی الزامی است و باید دقیقاً ۱۰ رقم باشد");
+      return;
+    }
+
     const res = await fetch("/api/addresses", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: addrTitle,
-        receiverName: addrReceiver,
-        phone: addrPhone,
-        province: addrProvince,
-        city: addrCity,
-        postalCode: addrPostal,
-        fullAddress: addrFull,
+        title: addrTitle.trim(),
+        receiverName: addrReceiver.trim(),
+        phone: cleanPhone,
+        province: addrProvince.trim(),
+        city: addrCity.trim(),
+        postalCode: cleanPostal,
+        fullAddress: addrFull.trim(),
         isDefault: addrDefault,
       }),
     });
@@ -300,6 +404,9 @@ function AccountContent() {
       showToast("آدرس حذف شد");
     }
   };
+
+  const liveUsernameError =
+    username.length > 0 ? validateUsername(username) : null;
 
   if (checking) {
     return (
@@ -488,9 +595,14 @@ function AccountContent() {
 
             {dashTab === "orders" && (
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-5">
-                <h2 className="text-lg font-bold text-[#7A3550]">
-                  تاریخچه سفارشات من
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-[#7A3550]">
+                    تاریخچه سفارشات من
+                  </h2>
+                  <span className="text-[11px] text-[#75646B]">
+                    برای مشاهده جزئیات کامل روی هر سفارش کلیک کنید
+                  </span>
+                </div>
 
                 <div className="flex flex-wrap gap-2 border-b border-[#FBDDE5] pb-3 text-xs font-bold">
                   {[
@@ -502,7 +614,15 @@ function AccountContent() {
                     <button
                       key={tab.key}
                       type="button"
-                      onClick={() => setOrderFilter(tab.key as any)}
+                      onClick={() =>
+                        setOrderFilter(
+                          tab.key as
+                            | "current"
+                            | "delivered"
+                            | "cancelled"
+                            | "returned"
+                        )
+                      }
                       className={`rounded-full px-4 py-2 transition-colors cursor-pointer ${
                         orderFilter === tab.key
                           ? "bg-[#EF7FA3] text-white"
@@ -520,41 +640,111 @@ function AccountContent() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {filteredOrders.map((ord) => (
-                      <div
-                        key={ord.id}
-                        className="rounded-2xl bg-white p-5 border border-[#FBDDE5] space-y-2.5 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-[#7A3550]">
-                            کد سفارش: {ord.orderNumber}
-                          </span>
-                          <span className="font-bold text-[#2E8B57]">
-                            {formatPrice(ord.total)}
-                          </span>
-                        </div>
-                        <p className="text-[#75646B]">
-                          مقصد: {ord.province}، {ord.city}
-                          {ord.trackingCode
-                            ? ` | کد رهگیری پستی: ${ord.trackingCode}`
-                            : ""}
-                        </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#FBDDE5]/60">
-                          <span className="rounded-full bg-[#FFF1F3] px-3 py-1 font-bold text-[#7A3550]">
-                            وضعیت: {ORDER_STATUS_LABEL[ord.status] || ord.status}
-                          </span>
-                          {["registered", "preparing"].includes(ord.status) && (
-                            <button
-                              type="button"
-                              onClick={() => handleCancelOrder(ord.id)}
-                              className="rounded-xl bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
-                            >
-                              لغو سفارش
-                            </button>
+                    {filteredOrders.map((ord) => {
+                      const itemsCount =
+                        ord.items?.reduce((s, it) => s + it.quantity, 0) || 0;
+                      return (
+                        <div
+                          key={ord.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedOrder(ord)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedOrder(ord);
+                            }
+                          }}
+                          className="rounded-2xl bg-white p-5 border border-[#FBDDE5] hover:border-[#EF7FA3] hover:shadow-narmi transition-all space-y-2.5 text-xs cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-[#7A3550] text-sm">
+                                کد سفارش: {ord.orderNumber}
+                              </span>
+                              {itemsCount > 0 && (
+                                <span className="rounded-full bg-[#FFF1F3] px-2.5 py-0.5 text-[11px] text-[#7A3550]">
+                                  {toPersianDigits(itemsCount)} کالا
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-bold text-[#2E8B57] text-sm">
+                              {formatPrice(ord.total)}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[#75646B]">
+                            <span>
+                              مقصد: {ord.province}، {ord.city}
+                              {ord.trackingCode
+                                ? ` | کد رهگیری پستی: ${ord.trackingCode}`
+                                : ""}
+                            </span>
+                            <span>{formatPersianDate(ord.createdAt)}</span>
+                          </div>
+
+                          {ord.items && ord.items.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              {ord.items.slice(0, 3).map((it) => (
+                                <div
+                                  key={it.id}
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFF1F3]/80 px-2.5 py-1 text-[11px] text-[#5A4A50] border border-[#FBDDE5]/70"
+                                >
+                                  <img
+                                    src={
+                                      it.variant?.product?.images?.[0]?.url ||
+                                      "/images/logo.png"
+                                    }
+                                    alt={it.variant?.product?.title || "محصول"}
+                                    className="h-5 w-5 rounded object-cover"
+                                  />
+                                  <span className="max-w-[140px] truncate">
+                                    {it.variant?.product?.title || "محصول"}
+                                  </span>
+                                  <span className="text-[#7A3550] font-bold">
+                                    × {toPersianDigits(it.quantity)}
+                                  </span>
+                                </div>
+                              ))}
+                              {ord.items.length > 3 && (
+                                <span className="text-[11px] text-[#75646B]">
+                                  +{toPersianDigits(ord.items.length - 3)} مورد
+                                  دیگر
+                                </span>
+                              )}
+                            </div>
                           )}
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#FBDDE5]/60">
+                            <span className="rounded-full bg-[#FFF1F3] px-3 py-1 font-bold text-[#7A3550]">
+                              وضعیت:{" "}
+                              {ORDER_STATUS_LABEL[ord.status] || ord.status}
+                            </span>
+
+                            <div className="flex items-center gap-2">
+                              {["registered", "preparing"].includes(
+                                ord.status
+                              ) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleCancelOrder(ord.id);
+                                  }}
+                                  className="rounded-xl bg-rose-100 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+                                >
+                                  لغو سفارش
+                                </button>
+                              )}
+                              <span className="inline-flex items-center gap-1 rounded-xl bg-[#FBDDE5]/60 px-3 py-1.5 font-bold text-[#7A3550]">
+                                <span>مشاهده جزئیات</span>
+                                <ChevronLeft className="h-3.5 w-3.5" />
+                              </span>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -576,14 +766,14 @@ function AccountContent() {
                       type="text"
                       value={addrTitle}
                       onChange={(e) => setAddrTitle(e.target.value)}
-                      placeholder="عنوان (مثلاً: خانه، محل کار)"
+                      placeholder="عنوان (مثلاً: خانه، محل کار) *"
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                     />
                     <input
                       type="text"
                       value={addrReceiver}
                       onChange={(e) => setAddrReceiver(e.target.value)}
-                      placeholder="نام تحویل‌گیرنده"
+                      placeholder="نام تحویل‌گیرنده *"
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                     />
                     <input
@@ -591,29 +781,31 @@ function AccountContent() {
                       dir="ltr"
                       value={addrPhone}
                       onChange={(e) => setAddrPhone(e.target.value)}
-                      placeholder="شماره تماس"
+                      placeholder="شماره تماس (09...) *"
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] text-left"
                     />
                     <input
                       type="text"
                       value={addrProvince}
                       onChange={(e) => setAddrProvince(e.target.value)}
-                      placeholder="استان"
+                      placeholder="استان *"
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                     />
                     <input
                       type="text"
                       value={addrCity}
                       onChange={(e) => setAddrCity(e.target.value)}
-                      placeholder="شهر"
+                      placeholder="شهر *"
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                     />
                     <input
                       type="text"
                       dir="ltr"
+                      required
+                      maxLength={10}
                       value={addrPostal}
                       onChange={(e) => setAddrPostal(e.target.value)}
-                      placeholder="کد پستی ۱۰ رقمی"
+                      placeholder="کد پستی ۱۰ رقمی (الزامی) *"
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] text-left"
                     />
                   </div>
@@ -622,7 +814,7 @@ function AccountContent() {
                     rows={2}
                     value={addrFull}
                     onChange={(e) => setAddrFull(e.target.value)}
-                    placeholder="آدرس دقیق پستی (خیابان، کوچه، پلاک، واحد)..."
+                    placeholder="آدرس دقیق پستی (خیابان، کوچه، پلاک، واحد)... *"
                     className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                   />
 
@@ -710,7 +902,8 @@ function AccountContent() {
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     {wishlistProducts.map((p) => {
-                      const v0 = p.variants[0];
+                      const v0 =
+                        p.variants.find((v) => v.stock > 0) || p.variants[0];
                       return (
                         <div
                           key={p.id}
@@ -762,6 +955,178 @@ function AccountContent() {
             )}
           </section>
         </div>
+
+        {/* مودال جزئیات کامل سفارش */}
+        {selectedOrder && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              onClick={() => setSelectedOrder(null)}
+              className="fixed inset-0 bg-[#5A4A50]/45 backdrop-blur-xs"
+            />
+            <div className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[24px] bg-[#FFF9F9] p-6 shadow-2xl border border-[#FBDDE5] space-y-5">
+              <div className="flex items-start justify-between gap-3 border-b border-[#FBDDE5] pb-4">
+                <div className="space-y-1">
+                  <h3 className="text-lg font-bold text-[#7A3550]">
+                    جزئیات سفارش {selectedOrder.orderNumber}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#75646B]">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5 text-[#EF7FA3]" />
+                      {formatPersianDate(selectedOrder.createdAt)}
+                    </span>
+                    <span className="rounded-full bg-[#FFF1F3] px-3 py-0.5 font-bold text-[#7A3550] border border-[#FBDDE5]">
+                      {ORDER_STATUS_LABEL[selectedOrder.status] ||
+                        selectedOrder.status}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrder(null)}
+                  aria-label="بستن جزئیات سفارش"
+                  className="rounded-xl bg-[#FFF1F3] p-2 text-[#7A3550] hover:bg-[#FBDDE5] cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* کد رهگیری در صورت وجود */}
+              {selectedOrder.trackingCode && (
+                <div className="flex items-center gap-2 rounded-2xl bg-[#E3F4E8] px-4 py-3 text-xs font-bold text-[#2E8B57]">
+                  <Truck className="h-4 w-4 shrink-0" />
+                  <span>
+                    کد رهگیری پستی: {selectedOrder.trackingCode}
+                  </span>
+                </div>
+              )}
+
+              {/* مشخصات تحویل‌گیرنده و آدرس */}
+              <div className="rounded-2xl bg-white p-4 border border-[#FBDDE5] space-y-1.5 text-xs">
+                <p className="font-bold text-[#7A3550] flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 text-[#EF7FA3]" />
+                  <span>اطلاعات ارسال و تحویل‌گیرنده</span>
+                </p>
+                <p className="text-[#5A4A50]">
+                  تحویل‌گیرنده: <strong>{selectedOrder.customerName}</strong> |{" "}
+                  شماره تماس:{" "}
+                  <strong dir="ltr">
+                    {toPersianDigits(selectedOrder.phone)}
+                  </strong>
+                </p>
+                <p className="text-[#5A4A50] leading-6">
+                  نشانی: {selectedOrder.province}، {selectedOrder.city} —{" "}
+                  {selectedOrder.address}
+                </p>
+                {selectedOrder.postalCode && (
+                  <p className="text-[#75646B]">
+                    کد پستی: {toPersianDigits(selectedOrder.postalCode)}
+                  </p>
+                )}
+              </div>
+
+              {/* محصولات سفارش‌داده‌شده */}
+              <div className="space-y-2.5">
+                <p className="text-xs font-bold text-[#7A3550]">
+                  محصولات این سفارش:
+                </p>
+                {!selectedOrder.items || selectedOrder.items.length === 0 ? (
+                  <p className="text-xs text-[#75646B]">
+                    اطلاعات اقلام این سفارش در دسترس نیست.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {selectedOrder.items.map((item) => {
+                      const prod = item.variant?.product;
+                      const imgUrl =
+                        prod?.images?.[0]?.url || "/images/logo.png";
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3 border border-[#FBDDE5] text-xs"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={imgUrl}
+                              alt={prod?.title || "محصول"}
+                              className="h-14 w-12 shrink-0 rounded-xl object-cover bg-[#FFF1F3]"
+                              onError={(e) => {
+                                e.currentTarget.src = "/images/logo.png";
+                              }}
+                            />
+                            <div className="min-w-0 space-y-1">
+                              {prod?.slug ? (
+                                <Link
+                                  href={`/product/${prod.slug}`}
+                                  onClick={() => setSelectedOrder(null)}
+                                  className="block font-bold text-[#7A3550] hover:text-[#EF7FA3] truncate"
+                                >
+                                  {prod.title}
+                                </Link>
+                              ) : (
+                                <p className="font-bold text-[#7A3550] truncate">
+                                  محصول نرمی‌شاپ
+                                </p>
+                              )}
+                              <p className="text-[11px] text-[#75646B]">
+                                مدل: {item.variant?.colorName || "-"} | سایز:{" "}
+                                {item.variant?.size || "-"}
+                              </p>
+                              <p className="text-[11px] text-[#5A4A50]">
+                                {formatPrice(item.unitPrice)} ×{" "}
+                                {toPersianDigits(item.quantity)} عدد
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-bold text-[#7A3550] shrink-0">
+                            {formatPrice(item.unitPrice * item.quantity)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* ریز مالی فاکتور */}
+              <div className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5] space-y-2 text-xs">
+                <div className="flex justify-between text-[#5A4A50]">
+                  <span>جمع کالاها:</span>
+                  <span>{formatPrice(selectedOrder.subtotal)}</span>
+                </div>
+                {selectedOrder.discount > 0 && (
+                  <div className="flex justify-between text-[#2E8B57] font-semibold">
+                    <span>تخفیف:</span>
+                    <span>- {formatPrice(selectedOrder.discount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-[#5A4A50]">
+                  <span>هزینه ارسال:</span>
+                  <span>
+                    {selectedOrder.shippingCost === 0
+                      ? "رایگان 🎉"
+                      : formatPrice(selectedOrder.shippingCost)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-[#FBDDE5] pt-2 text-sm font-bold text-[#7A3550]">
+                  <span>مبلغ کل پرداخت‌شده:</span>
+                  <span>{formatPrice(selectedOrder.total)}</span>
+                </div>
+              </div>
+
+              {["registered", "preparing"].includes(selectedOrder.status) && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => handleCancelOrder(selectedOrder.id)}
+                    className="rounded-xl bg-rose-100 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+                  >
+                    لغو این سفارش
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </main>
     );
   }
@@ -871,14 +1236,26 @@ function AccountContent() {
               placeholder="نام و نام خانوادگی *"
               className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
             />
-            <input
-              type="text"
-              dir="ltr"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="username (نام کاربری انگلیسی)"
-              className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] text-left"
-            />
+            <div className="space-y-1">
+              <input
+                type="text"
+                dir="ltr"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="username (فقط انگلیسی، بدون فاصله)"
+                className={`w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border text-left ${
+                  liveUsernameError ? "border-rose-400" : "border-[#FBDDE5]"
+                }`}
+              />
+              <p
+                className={`text-[11px] ${
+                  liveUsernameError ? "text-rose-600 font-bold" : "text-[#75646B]"
+                }`}
+              >
+                {liveUsernameError ||
+                  "قوانین نام کاربری: حداقل ۳ کاراکتر، شروع با حرف انگلیسی، فقط حروف انگلیسی، اعداد، نقطه (.) و زیرخط (_) و بدون فاصله."}
+              </p>
+            </div>
             <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5]">
               <Phone className="h-4 w-4 text-[#7A3550] ml-2" />
               <input

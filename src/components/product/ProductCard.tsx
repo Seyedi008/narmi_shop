@@ -19,12 +19,13 @@ export default function ProductCard({
   const { wishlist, toggleWishlist } = useCart();
   const isWishlisted = wishlist.includes(product.id);
 
-  const firstVariant = product.variants[0];
+  const inStockVariants = product.variants.filter((v) => v.stock > 0);
+  const activeVariant = inStockVariants[0] || product.variants[0];
   const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0);
   const isOutOfStock = totalStock <= 0;
 
-  const currentPrice = firstVariant?.price || 0;
-  const originalPrice = firstVariant?.originalPrice || null;
+  const currentPrice = activeVariant?.price || 0;
+  const originalPrice = activeVariant?.originalPrice || null;
   const hasDiscount = Boolean(originalPrice && originalPrice > currentPrice);
   const discountValue = hasDiscount ? (originalPrice as number) - currentPrice : 0;
 
@@ -106,7 +107,7 @@ export default function ProductCard({
       {/* قیمت و دکمه خرید */}
       <div className="mt-3 pt-2.5 border-t border-[#FBDDE5]/70 flex items-center justify-between gap-2 px-1">
         <div className="flex flex-col">
-          {hasDiscount && (
+          {hasDiscount && !isOutOfStock && (
             <span className="text-[11px] text-[#75646B] line-through">
               {formatPrice(originalPrice as number)}
             </span>
@@ -120,7 +121,7 @@ export default function ProductCard({
           type="button"
           disabled={isOutOfStock}
           onClick={() =>
-            firstVariant && onAddToCart(product, firstVariant.id, 1)
+            activeVariant && onAddToCart(product, activeVariant.id, 1)
           }
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
             isOutOfStock

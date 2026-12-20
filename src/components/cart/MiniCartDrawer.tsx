@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { X, Trash2, Plus, Minus, ShoppingBag, Tag } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { STORE_CONFIG } from "@/data/mockData";
 import { formatPrice, toPersianDigits } from "@/lib/utils";
 
 export default function MiniCartDrawer() {
@@ -12,38 +11,34 @@ export default function MiniCartDrawer() {
     items,
     isOpen,
     subtotal,
+    discountCode,
+    discountAmount,
+    storeSettings,
     closeCart,
     removeFromCart,
     updateQuantity,
-    showToast,
+    applyDiscountCode,
+    clearDiscountCode,
   } = useCart();
 
-  const [discountInput, setDiscountInput] = useState("");
-  const [discountApplied, setDiscountApplied] = useState(false);
+  const [discountInput, setDiscountInput] = useState(discountCode);
+
+  useEffect(() => {
+    setDiscountInput(discountCode);
+  }, [discountCode]);
 
   if (!isOpen) return null;
 
   const shippingCost =
-    subtotal === 0 || subtotal >= STORE_CONFIG.freeShippingThreshold
+    subtotal === 0 || subtotal >= storeSettings.freeShippingThreshold
       ? 0
-      : STORE_CONFIG.shippingCost;
-
-  const discountAmount = discountApplied
-    ? Math.round((subtotal * STORE_CONFIG.firstOrderDiscountPct) / 100)
-    : 0;
+      : storeSettings.shippingCost;
 
   const total = Math.max(0, subtotal - discountAmount + shippingCost);
 
   const handleApplyDiscount = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = discountInput.trim().toUpperCase();
-    if (code === "NARMI10") {
-      setDiscountApplied(true);
-      showToast("کد تخفیف با موفقیت اعمال شد 🎉");
-    } else {
-      setDiscountApplied(false);
-      showToast("کد تخفیف معتبر نیست");
-    }
+    applyDiscountCode(discountInput);
   };
 
   return (
@@ -181,6 +176,19 @@ export default function MiniCartDrawer() {
                   placeholder="کد تخفیف (NARMI10)"
                   className="w-full bg-transparent py-2 text-xs focus:outline-none text-left"
                 />
+                {discountCode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearDiscountCode();
+                      setDiscountInput("");
+                    }}
+                    className="text-rose-400 hover:text-rose-600 cursor-pointer mr-1"
+                    title="حذف کد تخفیف"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
               <button
                 type="submit"
@@ -197,7 +205,7 @@ export default function MiniCartDrawer() {
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-[#2E8B57] font-semibold">
-                  <span>تخفیف:</span>
+                  <span>تخفیف ({discountCode}):</span>
                   <span>- {formatPrice(discountAmount)}</span>
                 </div>
               )}

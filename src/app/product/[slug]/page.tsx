@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
-import { PRODUCTS, STORE_CONFIG, ProductItem } from "@/data/mockData";
+import { PRODUCTS, ProductItem } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import { formatPrice, toPersianDigits } from "@/lib/utils";
 
@@ -53,7 +53,8 @@ function ProductDetailContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
 
-  const { addToCart, toggleWishlist, wishlist, showToast } = useCart();
+  const { addToCart, toggleWishlist, wishlist, showToast, storeSettings } =
+    useCart();
 
   const [selectedModelName, setSelectedModelName] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
@@ -97,25 +98,35 @@ function ProductDetailContent() {
       .then((data: ProductItem[] | null) => {
         const list = Array.isArray(data) && data.length > 0 ? data : PRODUCTS;
         const found =
-          list.find((p) => p.slug === slugParam || p.id === slugParam) ||
-          list[0];
+          list.find((p) => p.slug === slugParam || p.id === slugParam) || null;
+
+        if (!found) {
+          setProduct(null);
+          return;
+        }
 
         setProduct(found);
         setActiveImageIdx(0);
 
-        const firstModel = found.variants[0]?.colorName || "";
+        const firstInStock = found.variants.find((v) => v.stock > 0);
+        const firstModel =
+          firstInStock?.colorName || found.variants[0]?.colorName || "";
         setSelectedModelName(firstModel);
         const modelVariants = found.variants.filter(
           (v) => v.colorName === firstModel
         );
-        setSelectedSize(modelVariants.length > 0 ? modelVariants[0].size : "");
+        const firstModelInStock = modelVariants.find((v) => v.stock > 0);
+        setSelectedSize(
+          firstModelInStock?.size ||
+            (modelVariants.length > 0 ? modelVariants[0].size : "")
+        );
 
         loadFeedback(found.id);
       })
       .catch(() => {
         const fallback =
           PRODUCTS.find((p) => p.slug === slugParam || p.id === slugParam) ||
-          PRODUCTS[0];
+          null;
         setProduct(fallback);
       })
       .finally(() => setIsLoading(false));
@@ -230,10 +241,28 @@ function ProductDetailContent() {
     }
   };
 
-  if (isLoading || !product) {
+  if (isLoading) {
     return (
       <main className="flex-1 flex items-center justify-center p-12 text-sm text-[#75646B]">
         در حال بارگذاری اطلاعات محصول...
+      </main>
+    );
+  }
+
+  if (!product) {
+    return (
+      <main className="flex-1 flex items-center justify-center p-8">
+        <div className="rounded-[24px] bg-[#FFF9F9] p-8 text-center shadow-narmi border border-[#FBDDE5] space-y-4 max-w-md w-full">
+          <p className="text-base font-bold text-[#7A3550]">
+            محصول مورد نظر یافت نشد 🌸
+          </p>
+          <Link
+            href="/products"
+            className="inline-block rounded-xl bg-[#EF7FA3] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#D9648A]"
+          >
+            بازگشت به لیست محصولات
+          </Link>
+        </div>
       </main>
     );
   }
@@ -365,9 +394,10 @@ function ProductDetailContent() {
                   key={idx}
                   type="button"
                   onClick={() => {
-                    setActiveImageIdx(idx);
                     if (uniqueModels[idx]) {
-                      setSelectedModelName(uniqueModels[idx].colorName);
+                      handleSelectModel(uniqueModels[idx].colorName, idx);
+                    } else {
+                      setActiveImageIdx(idx);
                     }
                   }}
                   className={`h-20 w-16 shrink-0 overflow-hidden rounded-xl border-2 transition-all cursor-pointer ${
@@ -445,6 +475,9 @@ function ProductDetailContent() {
               <div className="flex flex-wrap items-center gap-2.5">
                 {uniqueModels.map((m, idx) => {
                   const isSelected = m.colorName === activeModelName;
+                  const modelHasStock = product.variants.some(
+                    (v) => v.colorName === m.colorName && v.stock > 0
+                  );
                   return (
                     <button
                       key={m.colorName}
@@ -454,7 +487,7 @@ function ProductDetailContent() {
                         isSelected
                           ? "border-[#EF7FA3] bg-[#FFF1F3] text-[#7A3550] shadow-sm"
                           : "border-[#FBDDE5] bg-white text-[#5A4A50] hover:border-[#EF7FA3]"
-                      }`}
+                      } ${!modelHasStock ? "opacity-65" : ""}`}
                     >
                       {productImages[idx] && (
                         <img
@@ -463,7 +496,10 @@ function ProductDetailContent() {
                           className="h-6 w-6 rounded-full object-cover border border-black/10"
                         />
                       )}
-                      <span>{m.colorName}</span>
+                      <span>
+                        {m.colorName}
+                        {!modelHasStock ? " (ناموجود)" : ""}
+                      </span>
                       {isSelected && <Check className="h-3.5 w-3.5 text-[#EF7FA3]" />}
                     </button>
                   );
@@ -558,7 +594,7 @@ function ProductDetailContent() {
               <span>|</span>
               <span className="inline-flex items-center gap-1">
                 <RefreshCw className="h-4 w-4 text-[#EF7FA3]" />
-                {toPersianDigits(STORE_CONFIG.returnWindowHours)} ساعت ضمانت
+                {toPersianDigits(storeSettings.returnWindowHours)} ساعت ضمانت
                 تعویض
               </span>
             </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isAdminAuthenticated } from "@/lib/session";
 
 export async function GET() {
   try {
@@ -12,13 +13,18 @@ export async function GET() {
       orderBy: { id: "asc" },
     });
     return NextResponse.json(categories);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
     const body = await req.json();
     const { name, description, image } = body;
 
@@ -41,13 +47,18 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json(created, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 export async function PUT(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
     const body = await req.json();
     const { id, name, description, image } = body;
 
@@ -69,13 +80,18 @@ export async function PUT(req: Request) {
     });
 
     return NextResponse.json(updated);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
@@ -86,35 +102,35 @@ export async function DELETE(req: Request) {
       );
     }
 
-    // پیدا کردن تمام محصولات این دسته‌بندی برای حذف ایمن (پاک کردن آیتم‌های سفارش مرتبط)
-    const products = await prisma.product.findMany({
-      where: { categoryId: id },
-      select: { id: true },
+    const linkedOrderItems = await prisma.orderItem.count({
+      where: {
+        variant: {
+          product: {
+            categoryId: id,
+          },
+        },
+      },
     });
-    const productIds = products.map((p) => p.id);
 
-    if (productIds.length > 0) {
-      const variants = await prisma.productVariant.findMany({
-        where: { productId: { in: productIds } },
-        select: { id: true },
-      });
-      const variantIds = variants.map((v) => v.id);
-
-      if (variantIds.length > 0) {
-        await prisma.orderItem.deleteMany({
-          where: { variantId: { in: variantIds } },
-        });
-      }
-
-      await prisma.product.deleteMany({
-        where: { id: { in: productIds } },
-      });
+    if (linkedOrderItems > 0) {
+      return NextResponse.json(
+        {
+          error:
+            "محصولات این دسته‌بندی در سفارش‌های ثبت‌شده وجود دارند و قابل حذف نیستند",
+        },
+        { status: 400 }
+      );
     }
+
+    await prisma.product.deleteMany({
+      where: { categoryId: id },
+    });
 
     await prisma.category.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -2,12 +2,17 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { MapPin, Plus, CheckCircle2, ShoppingBag, Lock } from "lucide-react";
+import { MapPin, Plus, CheckCircle2, ShoppingBag, Lock, Tag, X } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
 import { useCart } from "@/context/CartContext";
-import { STORE_CONFIG } from "@/data/mockData";
-import { formatPrice, toPersianDigits } from "@/lib/utils";
+import {
+  formatPrice,
+  isValidIranPhone,
+  isValidPostalCode,
+  normalizeDigits,
+  toPersianDigits,
+} from "@/lib/utils";
 
 interface AddressItem {
   id: string;
@@ -21,14 +26,33 @@ interface AddressItem {
   isDefault: boolean;
 }
 
+interface CheckoutUser {
+  id: string;
+  fullName: string;
+  username: string;
+  phone: string;
+}
+
 export default function CheckoutPage() {
-  const { items, subtotal, clearCart, showToast } = useCart();
+  const {
+    items,
+    subtotal,
+    discountCode,
+    discountAmount,
+    storeSettings,
+    applyDiscountCode,
+    clearDiscountCode,
+    clearCart,
+    showToast,
+  } = useCart();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<CheckoutUser | null>(null);
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<string>("");
   const [showNewAddressForm, setShowNewAddressForm] = useState(false);
+
+  const [discountInput, setDiscountInput] = useState(discountCode);
 
   // فرم آدرس جدید
   const [addrTitle, setAddrTitle] = useState("خانه");
@@ -41,6 +65,10 @@ export default function CheckoutPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderDone, setOrderDone] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDiscountInput(discountCode);
+  }, [discountCode]);
 
   useEffect(() => {
     fetch("/api/auth")
@@ -65,15 +93,34 @@ export default function CheckoutPage() {
   }, []);
 
   const shippingCost =
-    subtotal >= STORE_CONFIG.freeShippingThreshold
+    subtotal >= storeSettings.freeShippingThreshold
       ? 0
-      : STORE_CONFIG.shippingCost;
-  const total = subtotal + shippingCost;
+      : storeSettings.shippingCost;
+  const total = Math.max(0, subtotal - discountAmount + shippingCost);
 
   const handleAddAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addrReceiver || !addrPhone || !addrProvince || !addrCity || !addrFull) {
-      showToast("لطفاً تمام فیلدهای آدرس را تکمیل کنید");
+    if (
+      !addrReceiver.trim() ||
+      !addrPhone.trim() ||
+      !addrProvince.trim() ||
+      !addrCity.trim() ||
+      !addrPostal.trim() ||
+      !addrFull.trim()
+    ) {
+      showToast("لطفاً تمام فیلدهای آدرس از جمله کد پستی را تکمیل کنید");
+      return;
+    }
+
+    const cleanPhone = normalizeDigits(addrPhone.trim());
+    if (!isValidIranPhone(cleanPhone)) {
+      showToast("شماره تماس باید ۱۱ رقم و با 09 شروع شود");
+      return;
+    }
+
+    const cleanPostal = normalizeDigits(addrPostal.trim());
+    if (!isValidPostalCode(cleanPostal)) {
+      showToast("کد پستی الزامی است و باید دقیقاً ۱۰ رقم باشد");
       return;
     }
 
@@ -82,12 +129,12 @@ export default function CheckoutPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         title: addrTitle || "آدرس جدید",
-        receiverName: addrReceiver,
-        phone: addrPhone,
-        province: addrProvince,
-        city: addrCity,
-        postalCode: addrPostal,
-        fullAddress: addrFull,
+        receiverName: addrReceiver.trim(),
+        phone: cleanPhone,
+        province: addrProvince.trim(),
+        city: addrCity.trim(),
+        postalCode: cleanPostal,
+        fullAddress: addrFull.trim(),
         isDefault: addresses.length === 0,
       }),
     });
@@ -110,6 +157,11 @@ export default function CheckoutPage() {
       showToast("لطفاً یک آدرس را انتخاب کنید یا آدرس جدید اضافه کنید");
       return;
     }
+    if (!selectedAddr.postalCode || !isValidPostalCode(selectedAddr.postalCode)) {
+      showToast("آدرس انتخاب‌شده فاقد کد پستی ۱۰ رقمی معتبر است؛ لطفاً آدرس جدید ثبت کنید");
+      setShowNewAddressForm(true);
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -128,10 +180,7 @@ export default function CheckoutPage() {
             quantity: it.quantity,
             unitPrice: it.price,
           })),
-          subtotal,
-          shippingCost,
-          discount: 0,
-          total,
+          discountCode,
         }),
       });
       const data = await res.json();
@@ -287,6 +336,9 @@ export default function CheckoutPage() {
                       <p className="text-[#75646B] pr-6">
                         تحویل‌گیرنده: {addr.receiverName} |{" "}
                         {toPersianDigits(addr.phone)}
+                        {addr.postalCode
+                          ? ` | کد پستی: ${toPersianDigits(addr.postalCode)}`
+                          : " | بدون کد پستی"}
                       </p>
                     </label>
                   );
@@ -305,14 +357,14 @@ export default function CheckoutPage() {
                         type="text"
                         value={addrTitle}
                         onChange={(e) => setAddrTitle(e.target.value)}
-                        placeholder="عنوان (خانه / محل کار)"
+                        placeholder="عنوان (خانه / محل کار) *"
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
                       />
                       <input
                         type="text"
                         value={addrReceiver}
                         onChange={(e) => setAddrReceiver(e.target.value)}
-                        placeholder="نام تحویل‌گیرنده"
+                        placeholder="نام تحویل‌گیرنده *"
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
                       />
                       <input
@@ -320,29 +372,31 @@ export default function CheckoutPage() {
                         dir="ltr"
                         value={addrPhone}
                         onChange={(e) => setAddrPhone(e.target.value)}
-                        placeholder="شماره تماس"
+                        placeholder="شماره تماس (09...) *"
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5] text-left"
                       />
                       <input
                         type="text"
                         dir="ltr"
+                        required
+                        maxLength={10}
                         value={addrPostal}
                         onChange={(e) => setAddrPostal(e.target.value)}
-                        placeholder="کد پستی"
+                        placeholder="کد پستی ۱۰ رقمی (الزامی) *"
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5] text-left"
                       />
                       <input
                         type="text"
                         value={addrProvince}
                         onChange={(e) => setAddrProvince(e.target.value)}
-                        placeholder="استان"
+                        placeholder="استان *"
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
                       />
                       <input
                         type="text"
                         value={addrCity}
                         onChange={(e) => setAddrCity(e.target.value)}
-                        placeholder="شهر"
+                        placeholder="شهر *"
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
                       />
                     </div>
@@ -350,7 +404,7 @@ export default function CheckoutPage() {
                       rows={2}
                       value={addrFull}
                       onChange={(e) => setAddrFull(e.target.value)}
-                      placeholder="آدرس دقیق پستی..."
+                      placeholder="آدرس دقیق پستی... *"
                       className="w-full rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
                     />
                     <button
@@ -374,22 +428,69 @@ export default function CheckoutPage() {
                   {items.map((it) => (
                     <div
                       key={it.variantId}
-                      className="flex justify-between text-[#5A4A50]"
+                      className="flex justify-between text-[#5A4A50] gap-2"
                     >
                       <span>
-                        {it.title} ({it.size}) × {toPersianDigits(it.quantity)}
+                        {it.title} — {it.colorName} ({it.size}) ×{" "}
+                        {toPersianDigits(it.quantity)}
                       </span>
-                      <span className="font-bold">
+                      <span className="font-bold shrink-0">
                         {formatPrice(it.price * it.quantity)}
                       </span>
                     </div>
                   ))}
                 </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    applyDiscountCode(discountInput);
+                  }}
+                  className="flex gap-2"
+                >
+                  <div className="flex flex-1 items-center rounded-xl bg-[#FFF1F3] px-3 border border-[#FBDDE5]">
+                    <Tag className="h-4 w-4 text-[#EF7FA3] ml-2 shrink-0" />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={discountInput}
+                      onChange={(e) => setDiscountInput(e.target.value)}
+                      placeholder="کد تخفیف (NARMI10)"
+                      className="w-full bg-transparent py-2 text-xs focus:outline-none text-left"
+                    />
+                    {discountCode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearDiscountCode();
+                          setDiscountInput("");
+                        }}
+                        className="text-rose-400 hover:text-rose-600 cursor-pointer mr-1"
+                        title="حذف کد تخفیف"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-[#FBDDE5] px-4 py-2 text-xs font-bold text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors cursor-pointer"
+                  >
+                    اعمال
+                  </button>
+                </form>
+
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between">
                     <span>جمع سبد خرید:</span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between text-[#2E8B57] font-semibold">
+                      <span>تخفیف ({discountCode}):</span>
+                      <span>- {formatPrice(discountAmount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <span>هزینه ارسال:</span>
                     <span>

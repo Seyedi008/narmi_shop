@@ -7,26 +7,95 @@ import { TrustBar, Footer } from "@/components/layout/TrustBarAndFooter";
 import { InstagramIcon } from "@/components/ui/SocialIcons";
 import { STORE_CONFIG } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
+import { toPersianDigits } from "@/lib/utils";
+
+type SizeGroup = "sets" | "sleep" | "hoodie";
+
+const SIZE_TABLES: Record<
+  SizeGroup,
+  {
+    headers: string[];
+    rows: string[][];
+    note: string;
+  }
+> = {
+  sets: {
+    headers: ["سایز", "دور سینه", "دور کمر", "دور باسن", "قد لباس", "دور ران"],
+    rows: [
+      ["S (۳۶-۳۸)", "۸۴-۸۸", "۶۶-۷۰", "۹۰-۹۴", "۶۲", "۵۴"],
+      ["M (۴۰-۴۲)", "۹۰-۹۴", "۷۲-۷۶", "۹۶-۱۰۰", "۶۴", "۵۸"],
+      ["L (۴۴-۴۶)", "۹۶-۱۰۰", "۷۸-۸۲", "۱۰۲-۱۰۶", "۶۶", "۶۲"],
+      ["XL (۴۸-۵۰)", "۱۰۲-۱۰۶", "۸۴-۸۸", "۱۰۸-۱۱۲", "۶۸", "۶۶"],
+    ],
+    note: "ست‌های راحتی قواره استاندارد و آزاد دارند تا در منزل کاملاً راحت باشید.",
+  },
+  sleep: {
+    headers: ["سایز", "دور سینه", "دور کمر", "دور باسن", "قد پیراهن / تاپ"],
+    rows: [
+      ["S (۳۶-۳۸)", "۸۲-۸۶", "۶۴-۶۸", "۸۸-۹۲", "۸۵"],
+      ["M (۴۰-۴۲)", "۸۸-۹۲", "۷۰-۷۴", "۹۴-۹۸", "۸۷"],
+      ["L (۴۴-۴۶)", "۹۴-۹۸", "۷۶-۸۰", "۱۰۰-۱۰۴", "۸۹"],
+      ["XL (۴۸-۵۰)", "۱۰۰-۱۰۴", "۸۲-۸۶", "۱۰۶-۱۱۰", "۹۱"],
+    ],
+    note: "لباس‌های خواب با پارچه‌های سبک و تنفس‌پذیر دوخته شده‌اند.",
+  },
+  hoodie: {
+    headers: ["سایز", "دور سینه (قواره آزاد)", "قد هودی", "قد آستین", "عرض شانه"],
+    rows: [
+      ["S (۳۶-۳۸)", "۱۰۲-۱۰۶", "۶۴", "۵۸", "۴۶"],
+      ["M (۴۰-۴۲)", "۱۰۸-۱۱۲", "۶۶", "۶۰", "۴۸"],
+      ["L (۴۴-۴۶)", "۱۱۴-۱۱۸", "۶۸", "۶۱", "۵۰"],
+      ["XL (۴۸-۵۰)", "۱۲۰-۱۲۴", "۷۰", "۶۳", "۵۲"],
+    ],
+    note: "هودی و دورس‌ها به‌صورت لش و آزاد (Oversize) طراحی شده‌اند.",
+  },
+};
 
 export default function SizeGuidePage() {
-  const { showToast } = useCart();
-  const [activeGroup, setActiveGroup] = useState<"sets" | "sleep" | "hoodie">(
-    "sets"
-  );
+  const { showToast, storeSettings } = useCart();
+  const [activeGroup, setActiveGroup] = useState<SizeGroup>("sets");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSupportSubmit = (e: React.FormEvent) => {
+  const currentTable = SIZE_TABLES[activeGroup];
+
+  const handleSupportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim() || !message.trim()) {
       showToast("لطفاً تمام فیلدهای فرم پشتیبانی را پر کنید");
       return;
     }
-    showToast("پیام شما با موفقیت ثبت شد؛ کارشناسان ما به زودی پاسخ می‌دهند 💕");
-    setName("");
-    setPhone("");
-    setMessage("");
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "contact",
+          name: name.trim(),
+          phone: phone.trim(),
+          message: message.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        showToast(
+          "پیام شما با موفقیت ثبت شد؛ کارشناسان ما به زودی پاسخ می‌دهند 💕"
+        );
+        setName("");
+        setPhone("");
+        setMessage("");
+      } else {
+        showToast(data?.error || "خطا در ارسال پیام");
+      }
+    } catch {
+      showToast("خطا در ارتباط با سرور");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -60,7 +129,7 @@ export default function SizeGuidePage() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveGroup(tab.id as any)}
+                  onClick={() => setActiveGroup(tab.id as SizeGroup)}
                   className={`rounded-full px-4 py-2 text-xs font-bold transition-colors cursor-pointer ${
                     activeGroup === tab.id
                       ? "bg-[#EF7FA3] text-white"
@@ -76,47 +145,35 @@ export default function SizeGuidePage() {
               <table className="w-full text-center text-xs">
                 <thead className="bg-[#FBDDE5] text-[#7A3550]">
                   <tr>
-                    <th className="p-3 rounded-r-xl">سایز</th>
-                    <th className="p-3">دور سینه</th>
-                    <th className="p-3">دور کمر</th>
-                    <th className="p-3">دور باسن</th>
-                    <th className="p-3">قد لباس</th>
-                    <th className="p-3 rounded-l-xl">دور ران</th>
+                    {currentTable.headers.map((h, i) => (
+                      <th
+                        key={h}
+                        className={`p-3 ${
+                          i === 0
+                            ? "rounded-r-xl"
+                            : i === currentTable.headers.length - 1
+                            ? "rounded-l-xl"
+                            : ""
+                        }`}
+                      >
+                        {h}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#FBDDE5]">
-                  <tr>
-                    <td className="p-3 font-bold">S (۳۶-۳۸)</td>
-                    <td className="p-3">۸۴-۸۸</td>
-                    <td className="p-3">۶۶-۷۰</td>
-                    <td className="p-3">۹۰-۹۴</td>
-                    <td className="p-3">۶۲</td>
-                    <td className="p-3">۵۴</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-bold">M (۴۰-۴۲)</td>
-                    <td className="p-3">۹۰-۹۴</td>
-                    <td className="p-3">۷۲-۷۶</td>
-                    <td className="p-3">۹۶-۱۰۰</td>
-                    <td className="p-3">۶۴</td>
-                    <td className="p-3">۵۸</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-bold">L (۴۴-۴۶)</td>
-                    <td className="p-3">۹۶-۱۰۰</td>
-                    <td className="p-3">۷۸-۸۲</td>
-                    <td className="p-3">۱۰۲-۱۰۶</td>
-                    <td className="p-3">۶۶</td>
-                    <td className="p-3">۶۲</td>
-                  </tr>
-                  <tr>
-                    <td className="p-3 font-bold">XL (۴۸-۵۰)</td>
-                    <td className="p-3">۱۰۲-۱۰۶</td>
-                    <td className="p-3">۸۴-۸۸</td>
-                    <td className="p-3">۱۰۸-۱۱۲</td>
-                    <td className="p-3">۶۸</td>
-                    <td className="p-3">۶۶</td>
-                  </tr>
+                  {currentTable.rows.map((row) => (
+                    <tr key={row[0]}>
+                      {row.map((cell, idx) => (
+                        <td
+                          key={idx}
+                          className={`p-3 ${idx === 0 ? "font-bold" : ""}`}
+                        >
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -127,9 +184,10 @@ export default function SizeGuidePage() {
                 ۱. اندازه‌گیری را از روی یکی از لباس‌های راحتی خودتان انجام دهید نه
                 روی بدن خیلی چسبان.
               </p>
+              <p>۲. {currentTable.note}</p>
               <p>
-                ۲. لباس‌های راحتی نرمی‌شاپ قواره آزاد و استاندارد دارند و تا ۴۸
-                ساعت پس از تحویل دارای ضمانت تعویض سایز هستند.
+                ۳. تا {toPersianDigits(storeSettings.returnWindowHours)} ساعت پس از
+                تحویل، دارای ضمانت تعویض سایز هستند.
               </p>
             </div>
           </div>
@@ -149,30 +207,34 @@ export default function SizeGuidePage() {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="نام و نام خانوادگی"
+                  placeholder="نام و نام خانوادگی *"
                   className="rounded-xl bg-[#FFF1F3] px-4 py-3 text-xs border border-[#FBDDE5] focus:outline-none"
                 />
                 <input
                   type="tel"
+                  dir="ltr"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="شماره موبایل"
-                  className="rounded-xl bg-[#FFF1F3] px-4 py-3 text-xs border border-[#FBDDE5] focus:outline-none"
+                  placeholder="شماره موبایل *"
+                  className="rounded-xl bg-[#FFF1F3] px-4 py-3 text-xs border border-[#FBDDE5] focus:outline-none text-left"
                 />
               </div>
               <textarea
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="سوال یا پیام خود را اینجا بنویسید..."
+                placeholder="سوال یا پیام خود را اینجا بنویسید... *"
                 className="w-full rounded-xl bg-[#FFF1F3] px-4 py-3 text-xs border border-[#FBDDE5] focus:outline-none"
               />
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] cursor-pointer"
+                disabled={submitting}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] disabled:opacity-50 cursor-pointer"
               >
                 <Send className="h-4 w-4" />
-                <span>ارسال پیام به پشتیبانی</span>
+                <span>
+                  {submitting ? "در حال ارسال..." : "ارسال پیام به پشتیبانی"}
+                </span>
               </button>
             </form>
 

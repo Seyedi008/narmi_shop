@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isAdminAuthenticated } from "@/lib/session";
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const productId = searchParams.get("productId");
-    const isAdmin = searchParams.get("admin") === "1";
+    const wantAdmin = searchParams.get("admin") === "1";
+    const isAdmin = wantAdmin ? await isAdminAuthenticated() : false;
 
     const questions = await prisma.productQuestion.findMany({
       where: {
@@ -19,8 +21,9 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json(questions);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -39,20 +42,25 @@ export async function POST(req: Request) {
     const created = await prisma.productQuestion.create({
       data: {
         productId,
-        authorName: authorName.trim(),
-        question: question.trim(),
+        authorName: String(authorName).trim(),
+        question: String(question).trim(),
         isApproved: true,
       },
     });
 
     return NextResponse.json(created, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 export async function PATCH(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
     const body = await req.json();
     const { id, question, answer, isApproved } = body;
 
@@ -66,20 +74,25 @@ export async function PATCH(req: Request) {
     const updated = await prisma.productQuestion.update({
       where: { id },
       data: {
-        ...(question !== undefined ? { question: question.trim() } : {}),
+        ...(question !== undefined ? { question: String(question).trim() } : {}),
         ...(answer !== undefined ? { answer } : {}),
         ...(isApproved !== undefined ? { isApproved: Boolean(isApproved) } : {}),
       },
     });
 
     return NextResponse.json(updated);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) {
@@ -91,7 +104,8 @@ export async function DELETE(req: Request) {
 
     await prisma.productQuestion.delete({ where: { id } });
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

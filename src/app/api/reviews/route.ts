@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isAdminAuthenticated } from "@/lib/session";
 
 // محاسبه و به‌روزرسانی خودکار میانگین امتیاز و تعداد نظرات تاییدشده محصول
 async function recalculateProductRating(productId: string) {
@@ -22,12 +23,13 @@ async function recalculateProductRating(productId: string) {
   });
 }
 
-// دریافت نظرات (برای سایت فقط تاییدشده‌ها؛ برای ادمین همه)
+// دریافت نظرات (برای سایت فقط تاییدشده‌ها؛ برای ادمین احراز هویت شده همه)
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const productId = searchParams.get("productId");
-    const isAdmin = searchParams.get("admin") === "1";
+    const wantAdmin = searchParams.get("admin") === "1";
+    const isAdmin = wantAdmin ? await isAdminAuthenticated() : false;
 
     const reviews = await prisma.productReview.findMany({
       where: {
@@ -41,8 +43,9 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json(reviews);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -64,9 +67,9 @@ export async function POST(req: Request) {
     const created = await prisma.productReview.create({
       data: {
         productId,
-        authorName: authorName.trim(),
+        authorName: String(authorName).trim(),
         rating: safeRating,
-        comment: comment.trim(),
+        comment: String(comment).trim(),
         imageUrl: imageUrl || null,
         isApproved: true,
       },
@@ -74,8 +77,9 @@ export async function POST(req: Request) {
 
     await recalculateProductRating(productId);
     return NextResponse.json(created, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -93,30 +97,48 @@ export async function PATCH(req: Request) {
       );
     }
 
+    const isAdminFieldUpdate =
+      authorName !== undefined ||
+      rating !== undefined ||
+      comment !== undefined ||
+      isApproved !== undefined ||
+      adminReply !== undefined;
+
+    if (isAdminFieldUpdate && !(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
     const updated = await prisma.productReview.update({
       where: { id },
       data: {
-        ...(authorName !== undefined ? { authorName: authorName.trim() } : {}),
+        ...(authorName !== undefined ? { authorName: String(authorName).trim() } : {}),
         ...(rating !== undefined
           ? { rating: Math.min(5, Math.max(1, Number(rating))) }
           : {}),
-        ...(comment !== undefined ? { comment: comment.trim() } : {}),
+        ...(comment !== undefined ? { comment: String(comment).trim() } : {}),
         ...(isApproved !== undefined ? { isApproved: Boolean(isApproved) } : {}),
         ...(adminReply !== undefined ? { adminReply } : {}),
         ...(helpful ? { helpfulCount: { increment: 1 } } : {}),
       },
     });
 
-    await recalculateProductRating(updated.productId);
+    if (isAdminFieldUpdate) {
+      await recalculateProductRating(updated.productId);
+    }
     return NextResponse.json(updated);
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
 // حذف نظر توسط ادمین
 export async function DELETE(req: Request) {
   try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) {
@@ -129,7 +151,8 @@ export async function DELETE(req: Request) {
     const deleted = await prisma.productReview.delete({ where: { id } });
     await recalculateProductRating(deleted.productId);
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { ProductItem } from "@/data/mockData";
+import { ProductItem, STORE_CONFIG } from "@/data/mockData";
 
 export interface CartItem {
   productId: string;
@@ -16,12 +16,23 @@ export interface CartItem {
   stock: number;
 }
 
+export interface StoreSettingsState {
+  freeShippingThreshold: number;
+  shippingCost: number;
+  firstOrderDiscountPct: number;
+  returnWindowHours: number;
+}
+
 interface CartContextType {
   items: CartItem[];
   wishlist: string[];
   isOpen: boolean;
   totalCount: number;
   subtotal: number;
+  discountCode: string;
+  discountApplied: boolean;
+  discountAmount: number;
+  storeSettings: StoreSettingsState;
   openCart: () => void;
   closeCart: () => void;
   addToCart: (product: ProductItem, variantId: string, qty?: number) => Promise<void>;
@@ -29,14 +40,26 @@ interface CartContextType {
   updateQuantity: (variantId: string, qty: number) => void;
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
+  applyDiscountCode: (code: string) => boolean;
+  clearDiscountCode: () => void;
   showToast: (msg: string) => void;
 }
+
+const DEFAULT_SETTINGS: StoreSettingsState = {
+  freeShippingThreshold: STORE_CONFIG.freeShippingThreshold,
+  shippingCost: STORE_CONFIG.shippingCost,
+  firstOrderDiscountPct: STORE_CONFIG.firstOrderDiscountPct,
+  returnWindowHours: STORE_CONFIG.returnWindowHours,
+};
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
+  const [discountCode, setDiscountCode] = useState<string>("");
+  const [storeSettings, setStoreSettings] =
+    useState<StoreSettingsState>(DEFAULT_SETTINGS);
   const [isOpen, setIsOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -44,11 +67,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedCart = localStorage.getItem("narmi_cart");
       const savedWish = localStorage.getItem("narmi_wishlist");
+      const savedDiscount = localStorage.getItem("narmi_discount_code");
       if (savedCart) setItems(JSON.parse(savedCart));
       if (savedWish) setWishlist(JSON.parse(savedWish));
+      if (savedDiscount) setDiscountCode(savedDiscount);
     } catch {
       // ignore
     }
+
+    fetch("/api/settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.freeShippingThreshold === "number") {
+          setStoreSettings({
+            freeShippingThreshold: data.freeShippingThreshold,
+            shippingCost: data.shippingCost,
+            firstOrderDiscountPct: data.firstOrderDiscountPct,
+            returnWindowHours: data.returnWindowHours,
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -66,6 +105,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [wishlist]);
+
+  useEffect(() => {
+    try {
+      if (discountCode) {
+        localStorage.setItem("narmi_discount_code", discountCode);
+      } else {
+        localStorage.removeItem("narmi_discount_code");
+      }
+    } catch {
+      // ignore
+    }
+  }, [discountCode]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -102,12 +153,29 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const uniqueModels = Array.from(
+      new Set(product.variants.map((v) => v.colorName))
+    );
+    const modelIdx = uniqueModels.indexOf(variant.colorName);
+    const variantImage =
+      (modelIdx >= 0 && product.images[modelIdx]) ||
+      product.images[0] ||
+      "/images/logo.png";
+
     setItems((prev) => {
       const existing = prev.find((it) => it.variantId === variantId);
       if (existing) {
         const nextQty = Math.min(variant.stock, existing.quantity + qty);
         return prev.map((it) =>
-          it.variantId === variantId ? { ...it, quantity: nextQty } : it
+          it.variantId === variantId
+            ? {
+                ...it,
+                quantity: nextQty,
+                price: variant.price,
+                stock: variant.stock,
+                image: variantImage,
+              }
+            : it
         );
       }
       return [
@@ -117,7 +185,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           variantId,
           title: product.title,
           slug: product.slug,
-          image: product.images[0] || "/images/logo.png",
+          image: variantImage,
           colorName: variant.colorName,
           size: variant.size,
           price: variant.price,
@@ -149,7 +217,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const clearCart = () => setItems([]);
+  const clearCart = () => {
+    setItems([]);
+    setDiscountCode("");
+  };
 
   const toggleWishlist = (productId: string) => {
     setWishlist((prev) => {
@@ -163,8 +234,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const applyDiscountCode = (rawCode: string): boolean => {
+    const code = rawCode.trim().toUpperCase();
+    if (code === "NARMI10") {
+      setDiscountCode("NARMI10");
+      showToast("کد تخفیف با موفقیت اعمال شد 🎉");
+      return true;
+    }
+    setDiscountCode("");
+    showToast("کد تخفیف معتبر نیست");
+    return false;
+  };
+
+  const clearDiscountCode = () => setDiscountCode("");
+
   const totalCount = items.reduce((sum, it) => sum + it.quantity, 0);
   const subtotal = items.reduce((sum, it) => sum + it.price * it.quantity, 0);
+  const discountApplied = discountCode === "NARMI10" && subtotal > 0;
+  const discountAmount = discountApplied
+    ? Math.round((subtotal * storeSettings.firstOrderDiscountPct) / 100)
+    : 0;
 
   return (
     <CartContext.Provider
@@ -174,6 +263,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         isOpen,
         totalCount,
         subtotal,
+        discountCode,
+        discountApplied,
+        discountAmount,
+        storeSettings,
         openCart,
         closeCart,
         addToCart,
@@ -181,6 +274,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         updateQuantity,
         clearCart,
         toggleWishlist,
+        applyDiscountCode,
+        clearDiscountCode,
         showToast,
       }}
     >

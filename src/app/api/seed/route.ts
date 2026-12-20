@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CATEGORIES, PRODUCTS, STORE_CONFIG } from "@/data/mockData";
+import { isAdminAuthenticated } from "@/lib/session";
 
 export async function GET() {
   try {
+    const existingCats = await prisma.category.count();
+    if (existingCats > 0 && !(await isAdminAuthenticated())) {
+      return NextResponse.json(
+        { success: false, error: "دسترسی غیرمجاز" },
+        { status: 401 }
+      );
+    }
+
     await prisma.storeSettings.upsert({
       where: { id: 1 },
       update: {},
@@ -81,9 +90,10 @@ export async function GET() {
       success: true,
       message: "دیتابیس نرمی‌شاپ با موفقیت مقداردهی اولیه شد 🌸",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: message },
       { status: 500 }
     );
   }
