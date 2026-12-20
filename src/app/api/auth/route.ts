@@ -180,3 +180,73 @@ export async function DELETE() {
   cookieStore.delete(SESSION_COOKIE);
   return NextResponse.json({ success: true });
 }
+
+// ویرایش اطلاعات حساب کاربری (PATCH)
+export async function PATCH(req: Request) {
+  try {
+    const cookieStore = await cookies();
+    const userId = cookieStore.get(SESSION_COOKIE)?.value;
+    if (!userId) {
+      return NextResponse.json(
+        { error: "لطفاً ابتدا وارد حساب کاربری شوید" },
+        { status: 401 }
+      );
+    }
+
+    const body = await req.json();
+    const { fullName, phone, newPassword } = body;
+
+    if (!fullName?.trim() || !phone?.trim()) {
+      return NextResponse.json(
+        { error: "نام و شماره موبایل الزامی است" },
+        { status: 400 }
+      );
+    }
+
+    const cleanPhone = phone.trim();
+    if (!/^09\d{9}$/.test(cleanPhone)) {
+      return NextResponse.json(
+        { error: "شماره موبایل باید ۱۱ رقم و با 09 شروع شود" },
+        { status: 400 }
+      );
+    }
+
+    const phoneOwner = await prisma.user.findFirst({
+      where: { phone: cleanPhone, NOT: { id: userId } },
+    });
+    if (phoneOwner) {
+      return NextResponse.json(
+        { error: "این شماره موبایل برای حساب دیگری ثبت شده است" },
+        { status: 409 }
+      );
+    }
+
+    const dataToUpdate: any = {
+      fullName: fullName.trim(),
+      phone: cleanPhone,
+    };
+
+    if (newPassword && newPassword.trim().length > 0) {
+      if (newPassword.trim().length < 6) {
+        return NextResponse.json(
+          { error: "رمز عبور جدید باید حداقل ۶ کاراکتر باشد" },
+          { status: 400 }
+        );
+      }
+      dataToUpdate.password = hashPassword(newPassword.trim());
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: dataToUpdate,
+      select: { id: true, fullName: true, username: true, phone: true },
+    });
+
+    return NextResponse.json({ user: updated });
+  } catch (error: any) {
+    return NextResponse.json(
+      { error: error.message || "خطا در ویرایش اطلاعات" },
+      { status: 500 }
+    );
+  }
+}

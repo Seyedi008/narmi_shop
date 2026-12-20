@@ -1,95 +1,357 @@
-import React from "react";
-import { Heart, Sparkles, Award, RefreshCw, Truck } from "lucide-react";
+"use client";
+
+import React, { useState } from "react";
+import {
+  HelpCircle,
+  MessageCircle,
+  Bug,
+  Star,
+  ChevronDown,
+  Phone,
+  Send,
+  ShieldCheck,
+} from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
 import { STORE_CONFIG } from "@/data/mockData";
-import { formatPrice, toPersianDigits } from "@/lib/utils";
+import { useCart } from "@/context/CartContext";
+import { toPersianDigits } from "@/lib/utils";
+
+const FAQS = [
+  {
+    q: "ارسال سفارش‌ها چقدر زمان می‌برد؟",
+    a: "سفارش‌های ثبت‌شده معمولاً طی ۱ تا ۲ روز کاری آماده‌سازی و تحویل پست یا تیپاکس می‌شوند. برای تهران تحویل ۲ تا ۳ روز و برای سایر شهرها ۳ تا ۵ روز کاری زمان می‌برد.",
+  },
+  {
+    q: "شرایط تعویض سایز در نرمی‌شاپ چیست؟",
+    a: "تا ۴۸ ساعت پس از تحویل بسته، در صورت عدم استفاده و حفظ برچسب و بسته‌بندی اولیه، امکان تعویض سایز با هماهنگی پشتیبانی وجود دارد.",
+  },
+  {
+    q: "هزینه ارسال به چه صورت محاسبه می‌شود؟",
+    a: "هزینه ارسال ثابت بوده و برای خریدهای بالای سقف ارسال رایگان فروشگاه، ارسال به‌صورت کاملاً رایگان انجام خواهد شد.",
+  },
+  {
+    q: "چگونه می‌توانم سفارش خود را پیگیری کنم؟",
+    a: "پس از تحویل بسته به پست، کد رهگیری پستی در داشبورد حساب کاربری شما (بخش سفارشات > جاری) قرار می‌گیرد.",
+  },
+];
 
 export default function AboutPage() {
+  const { showToast } = useCart();
+
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  // فرم پشتیبانی
+  const [contactName, setContactName] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactMsg, setContactMsg] = useState("");
+
+  // فرم گزارش خطا
+  const [bugName, setBugName] = useState("");
+  const [bugMsg, setBugMsg] = useState("");
+
+  // فرم امتیاز به نرمی‌شاپ
+  const [rateName, setRateName] = useState("");
+  const [rateStars, setRateStars] = useState(5);
+  const [rateMsg, setRateMsg] = useState("");
+
+  const submitTicket = async (
+    payload: {
+      type: "contact" | "bug" | "rating";
+      name: string;
+      phone?: string;
+      rating?: number;
+      message: string;
+    },
+    onSuccess: () => void,
+    successText: string
+  ) => {
+    try {
+      const res = await fetch("/api/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        onSuccess();
+        showToast(successText);
+      } else {
+        const d = await res.json().catch(() => null);
+        showToast(d?.error || "لطفاً فیلدها را کامل کنید");
+      }
+    } catch {
+      showToast("خطا در ارتباط با سرور");
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
 
-      <main className="flex-1 mx-auto w-[94%] max-w-[1440px] pt-8 space-y-8">
-        {/* داستان نرمی‌شاپ */}
-        <section className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-10 shadow-narmi border border-[#FBDDE5] space-y-5">
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#7A3550]">
-            داستان نرمی‌شاپ و راهنمای خرید شما
-          </h1>
-          <p className="text-sm sm:text-base leading-8 text-[#5A4A50] max-w-3xl">
-            نرمی‌شاپ با یک ایده ساده متولد شد: اینکه هر زنی وقتی به خانه برمی‌گردد،
-            لطیف‌ترین و راحت‌ترین لباس‌ها را به تن داشته باشد. ما معتقدیم خانه
-            پناهگاه آرامش شماست و لباس خانگی باید حسی شبیه به یک آغوش گرم و
-            آرامش‌بخش داشته باشد.
+      <main className="flex-1 mx-auto w-[94%] max-w-4xl py-10 space-y-8">
+        {/* معرفی کوتاه و قوانین */}
+        <section className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-3">
+          <div className="flex items-center gap-2 text-[#7A3550]">
+            <ShieldCheck className="h-6 w-6 text-[#EF7FA3]" />
+            <h1 className="text-2xl font-bold">درباره نرمی‌شاپ و قوانین</h1>
+          </div>
+          <p className="text-sm leading-8 text-[#5A4A50]">
+            <strong>نرمی‌شاپ</strong> فروشگاه تخصصی لباس‌های راحتی دخترانه و
+            زنانه است که با تمرکز بر پارچه‌های لطیف، دوخت باکیفیت و ارسال سریع
+            به سراسر کشور، تجربه‌ای آرام و مطمئن از خرید آنلاین لباس راحتی را
+            فراهم می‌کند.
           </p>
+        </section>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 pt-2">
-            <div className="flex items-center gap-3 rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5]">
-              <Heart className="h-6 w-6 text-[#EF7FA3] shrink-0" />
-              <span className="text-sm font-bold text-[#7A3550]">
-                پارچه‌های لطیف و ضدحساسیت
-              </span>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5]">
-              <Sparkles className="h-6 w-6 text-[#EF7FA3] shrink-0" />
-              <span className="text-sm font-bold text-[#7A3550]">
-                طراحی راحت، آزاد و دخترانه
-              </span>
-            </div>
-            <div className="flex items-center gap-3 rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5]">
-              <Award className="h-6 w-6 text-[#EF7FA3] shrink-0" />
-              <span className="text-sm font-bold text-[#7A3550]">
-                دوخت باکیفیت و بادوام
-              </span>
-            </div>
+        {/* ۱. پرسش‌های متداول */}
+        <section
+          id="faq"
+          className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"
+        >
+          <h2 className="text-lg font-bold text-[#7A3550] flex items-center gap-2">
+            <HelpCircle className="h-5 w-5 text-[#EF7FA3]" />
+            <span>۱. پرسش‌های متداول</span>
+          </h2>
+
+          <div className="space-y-2.5">
+            {FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={idx}
+                  className="rounded-2xl bg-[#FFF1F3] border border-[#FBDDE5] overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex w-full items-center justify-between px-4 py-3.5 text-right text-sm font-bold text-[#7A3550] cursor-pointer"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 transition-transform ${
+                        isOpen ? "rotate-180 text-[#EF7FA3]" : ""
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-4 pb-4 text-xs leading-7 text-[#5A4A50]">
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
 
-        {/* قوانین ارسال و تعویض سایز */}
-        <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-3">
-            <h2 className="text-lg font-bold text-[#7A3550] flex items-center gap-2">
-              <RefreshCw className="h-5 w-5 text-[#EF7FA3]" />
-              <span>شرایط تعویض سایز و مرجوعی</span>
-            </h2>
-            <ul className="space-y-2 text-sm leading-7 text-[#5A4A50] list-disc pr-5">
-              <li>
-                امکان درخواست تعویض سایز تا{" "}
-                <strong>
-                  {toPersianDigits(STORE_CONFIG.returnWindowHours)} ساعت پس از
-                  تحویل
-                </strong>{" "}
-                سفارش وجود دارد.
-              </li>
-              <li>
-                لباس‌ها باید در شرایط اولیه (بدون شستشو، بو یا پارگی) و همراه با
-                تگ برند باشند.
-              </li>
-              <li>
-                برای هماهنگی تعویض، کافیست شماره سفارش خود را در واتساپ پشتیبانی
-                ارسال کنید.
-              </li>
-            </ul>
+        {/* ۲. پشتیبانی و تماس با ما */}
+        <section
+          id="support"
+          className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"
+        >
+          <h2 className="text-lg font-bold text-[#7A3550] flex items-center gap-2">
+            <MessageCircle className="h-5 w-5 text-[#EF7FA3]" />
+            <span>۲. پشتیبانی و تماس با ما</span>
+          </h2>
+
+          <div className="flex flex-wrap gap-3 text-xs">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-[#FFF1F3] px-4 py-2.5 border border-[#FBDDE5] font-bold text-[#7A3550]">
+              <Phone className="h-4 w-4 text-[#EF7FA3]" />
+              <span>تلفن پشتیبانی: {STORE_CONFIG.supportPhone}</span>
+            </div>
+            <a
+              href={`https://wa.me/${STORE_CONFIG.whatsappNumber}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#E3F4E8] px-4 py-2.5 font-bold text-[#2E8B57]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>پشتیبانی واتساپ</span>
+            </a>
           </div>
 
-          <div className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-3">
-            <h2 className="text-lg font-bold text-[#7A3550] flex items-center gap-2">
-              <Truck className="h-5 w-5 text-[#EF7FA3]" />
-              <span>راهنمای ارسال سفارشات</span>
-            </h2>
-            <ul className="space-y-2 text-sm leading-7 text-[#5A4A50] list-disc pr-5">
-              <li>ارسال به سراسر کشور با پست پیشتاز و تیپاکس.</li>
-              <li>
-                ارسال رایگان برای خریدهای بالای{" "}
-                <strong>{formatPrice(STORE_CONFIG.freeShippingThreshold)}</strong>
-                .
-              </li>
-              <li>
-                تحویل ۲ تا ۳ روز کاری برای تهران و ۳ تا ۵ روز کاری برای سایر
-                شهرها همراه با پیامک کد رهگیری پستی.
-              </li>
-            </ul>
-          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitTicket(
+                {
+                  type: "contact",
+                  name: contactName,
+                  phone: contactPhone,
+                  message: contactMsg,
+                },
+                () => {
+                  setContactName("");
+                  setContactPhone("");
+                  setContactMsg("");
+                },
+                "پیام شما با موفقیت ارسال شد؛ به‌زودی پاسخ می‌دهیم 💕"
+              );
+            }}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2"
+          >
+            <input
+              type="text"
+              value={contactName}
+              onChange={(e) => setContactName(e.target.value)}
+              placeholder="نام و نام خانوادگی *"
+              className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+            />
+            <input
+              type="tel"
+              dir="ltr"
+              value={contactPhone}
+              onChange={(e) => setContactPhone(e.target.value)}
+              placeholder="شماره تماس (اختیاری)"
+              className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] text-left"
+            />
+            <textarea
+              rows={3}
+              value={contactMsg}
+              onChange={(e) => setContactMsg(e.target.value)}
+              placeholder="پیام یا سوال خود را بنویسید..."
+              className="sm:col-span-2 rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+            />
+            <button
+              type="submit"
+              className="sm:col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-xs font-bold text-white cursor-pointer"
+            >
+              <Send className="h-4 w-4" />
+              <span>ارسال پیام به پشتیبانی</span>
+            </button>
+          </form>
+        </section>
+
+        {/* ۳. گزارش خطا */}
+        <section
+          id="bug-report"
+          className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"
+        >
+          <h2 className="text-lg font-bold text-[#7A3550] flex items-center gap-2">
+            <Bug className="h-5 w-5 text-[#EF7FA3]" />
+            <span>۳. گزارش خطا</span>
+          </h2>
+          <p className="text-xs text-[#75646B]">
+            اگر در هر بخش از سایت با مشکل نمایشی یا خطای فنی روبه‌رو شدید، اینجا
+            بنویسید تا سریع بررسی و برطرف شود.
+          </p>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitTicket(
+                { type: "bug", name: bugName || "کاربر سایت", message: bugMsg },
+                () => {
+                  setBugName("");
+                  setBugMsg("");
+                },
+                "ممنون از گزارش شما! تیم فنی بررسی خواهد کرد ✅"
+              );
+            }}
+            className="space-y-3"
+          >
+            <input
+              type="text"
+              value={bugName}
+              onChange={(e) => setBugName(e.target.value)}
+              placeholder="نام شما (اختیاری)"
+              className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+            />
+            <textarea
+              rows={3}
+              value={bugMsg}
+              onChange={(e) => setBugMsg(e.target.value)}
+              placeholder="توضیح خطا (در کدام صفحه رخ داده و چه اتفاقی افتاد)..."
+              className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#7A3550] px-6 py-2.5 text-xs font-bold text-white cursor-pointer"
+            >
+              <Bug className="h-4 w-4" />
+              <span>ثبت گزارش خطا</span>
+            </button>
+          </form>
+        </section>
+
+        {/* ۴. امتیاز به نرمی‌شاپ */}
+        <section
+          id="rate-us"
+          className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"
+        >
+          <h2 className="text-lg font-bold text-[#7A3550] flex items-center gap-2">
+            <Star className="h-5 w-5 text-[#F2B84B] fill-[#F2B84B]" />
+            <span>۴. امتیاز به نرمی‌شاپ</span>
+          </h2>
+          <p className="text-xs text-[#75646B]">
+            تجربه کلی خود از خرید یا کار با سایت نرمی‌شاپ را با ما در میان
+            بگذارید.
+          </p>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitTicket(
+                {
+                  type: "rating",
+                  name: rateName || "مشتری نرمی‌شاپ",
+                  rating: rateStars,
+                  message: rateMsg || "امتیاز ثبت‌شده از صفحه درباره ما",
+                },
+                () => {
+                  setRateName("");
+                  setRateStars(5);
+                  setRateMsg("");
+                },
+                "ممنون از امتیاز و نظر ارزشمند شما 🌸"
+              );
+            }}
+            className="space-y-4"
+          >
+            <div className="flex items-center gap-2">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setRateStars(s)}
+                  className="cursor-pointer transition-transform hover:scale-110"
+                >
+                  <Star
+                    className={`h-8 w-8 ${
+                      s <= rateStars
+                        ? "fill-[#F2B84B] text-[#F2B84B]"
+                        : "text-gray-300"
+                    }`}
+                  />
+                </button>
+              ))}
+              <span className="text-xs font-bold text-[#7A3550] mr-2">
+                {toPersianDigits(rateStars)} از ۵
+              </span>
+            </div>
+
+            <input
+              type="text"
+              value={rateName}
+              onChange={(e) => setRateName(e.target.value)}
+              placeholder="نام شما"
+              className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+            />
+            <textarea
+              rows={3}
+              value={rateMsg}
+              onChange={(e) => setRateMsg(e.target.value)}
+              placeholder="نظر یا پیشنهاد شما برای بهتر شدن نرمی‌شاپ..."
+              className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#EF7FA3] px-6 py-3 text-xs font-bold text-white cursor-pointer"
+            >
+              <Star className="h-4 w-4" />
+              <span>ثبت امتیاز</span>
+            </button>
+          </form>
         </section>
       </main>
 

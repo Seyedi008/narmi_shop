@@ -127,4 +127,30 @@ model User {
   phone     String   @unique
   password  String   // رمز عبور هش‌شده (salt:hash)
   createdAt DateTime @default(now())
+  addresses Address[]
+}
+
+model Address {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String   // مثلاً: خانه، محل کار
+  receiverName String
+  phone        String
+  province     String
+  city         String
+  postalCode   String
+  fullAddress  String
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  type      String   // "contact" | "bug" | "rating"
+  name      String
+  phone     String?
+  rating    Int?     // فقط برای نوع rating (1 تا 5)
+  message   String
+  createdAt DateTime @default(now())
 }
