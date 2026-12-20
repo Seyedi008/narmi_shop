@@ -18,6 +18,10 @@ import {
   Lock,
   LogOut,
   Tag,
+  MessageSquare,
+  Eye,
+  EyeOff,
+  Star,
 } from "lucide-react";
 import {
   CATEGORIES,
@@ -50,10 +54,10 @@ export default function AdminPage() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [activeTab, setActiveTab] = useState<
-    "dashboard" | "products" | "orders" | "settings"
+    "dashboard" | "products" | "reviews" | "orders" | "settings"
   >("dashboard");
 
-  // مدیریت دسته‌بندی‌ها
+  // دسته‌بندی‌ها
   const [categories, setCategories] = useState<
     (CategoryItem & { _count?: { products: number } })[]
   >(CATEGORIES);
@@ -63,27 +67,17 @@ export default function AdminPage() {
   const [catImage, setCatImage] = useState("");
   const [isUploadingCatImg, setIsUploadingCatImg] = useState(false);
 
-  // مدیریت محصولات
+  // محصولات
   const [productList, setProductList] = useState<ProductItem[]>([]);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
-
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] = useState(CATEGORIES[0].slug);
   const [newPrice, setNewPrice] = useState("490000");
-  const [newDiscount, setNewDiscount] = useState("0");
-  const [newMaterial, setNewMaterial] = useState("۱۰۰٪ نخ پنبه لطیف");
-  const [newWashCare, setNewWashCare] = useState(
-    "شستشو با آب ۳۰ درجه، بدون سفیدکننده"
-  );
-  const [newShortDesc, setNewShortDesc] = useState("");
+  const [discountType, setDiscountType] = useState<"amount" | "percent">("amount");
+  const [discountValue, setDiscountValue] = useState("0");
   const [newDescription, setNewDescription] = useState("");
-  const [newBadge, setNewBadge] = useState("جدید");
-
-  // وضعیت موجودی
   const [inStock, setInStock] = useState(true);
   const [newStock, setNewStock] = useState("10");
-
-  // سایزها و مدل‌های محصول (هر لباس یک عنوان و یک عکس)
   const [selectedSizes, setSelectedSizes] = useState<string[]>(["S", "M", "L"]);
   const [modelCount, setModelCount] = useState(1);
   const [models, setModels] = useState<ModelFormItem[]>([
@@ -91,8 +85,15 @@ export default function AdminPage() {
   ]);
   const [uploadingModelIdx, setUploadingModelIdx] = useState<number | null>(null);
 
-  const [orders, setOrders] = useState<any[]>([]);
+  // نظرات و پرسش‌وپاسخ
+  const [reviews, setReviews] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<any[]>([]);
+  const [editingRevId, setEditingRevId] = useState<string | null>(null);
+  const [editRevText, setEditRevText] = useState("");
+  const [editRevReply, setEditRevReply] = useState("");
 
+  // سفارش‌ها و تنظیمات
+  const [orders, setOrders] = useState<any[]>([]);
   const [freeShipping, setFreeShipping] = useState(
     STORE_CONFIG.freeShippingThreshold
   );
@@ -150,11 +151,13 @@ export default function AdminPage() {
 
   const loadAdminData = async () => {
     try {
-      const [prodRes, catRes, ordRes, setRes] = await Promise.all([
+      const [prodRes, catRes, ordRes, setRes, revRes, qRes] = await Promise.all([
         fetch("/api/products"),
         fetch("/api/categories"),
         fetch("/api/orders"),
         fetch("/api/settings"),
+        fetch("/api/reviews?admin=1"),
+        fetch("/api/questions?admin=1"),
       ]);
 
       if (prodRes.ok) setProductList(await prodRes.json());
@@ -166,6 +169,8 @@ export default function AdminPage() {
         }
       }
       if (ordRes.ok) setOrders(await ordRes.json());
+      if (revRes.ok) setReviews(await revRes.json());
+      if (qRes.ok) setQuestions(await qRes.json());
       if (setRes.ok) {
         const st = await setRes.json();
         if (st) {
@@ -180,7 +185,7 @@ export default function AdminPage() {
     }
   };
 
-  // آپلود عکس دسته‌بندی
+  // --- دسته‌بندی ---
   const handleCategoryImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -195,11 +200,7 @@ export default function AdminPage() {
       if (res.ok && data.url) {
         setCatImage(data.url);
         showToast("تصویر دسته‌بندی آپلود شد 📸");
-      } else {
-        showToast(data.error || "خطا در آپلود تصویر");
       }
-    } catch {
-      showToast("خطا در ارتباط با سرور");
     } finally {
       setIsUploadingCatImg(false);
     }
@@ -218,42 +219,22 @@ export default function AdminPage() {
       showToast("لطفاً نام دسته‌بندی را وارد کنید");
       return;
     }
-
     const isEditing = Boolean(editingCatId);
-    try {
-      const res = await fetch("/api/categories", {
-        method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(isEditing ? { id: editingCatId } : {}),
-          name: catName.trim(),
-          description: catDesc.trim(),
-          image: catImage || "/images/logo.png",
-        }),
-      });
-
-      if (res.ok) {
-        resetCategoryForm();
-        await loadAdminData();
-        showToast(
-          isEditing
-            ? "دسته‌بندی با موفقیت ویرایش شد ✅"
-            : "دسته‌بندی جدید اضافه شد 🌸"
-        );
-      } else {
-        showToast("خطا در ذخیره دسته‌بندی");
-      }
-    } catch {
-      showToast("خطا در ارتباط با سرور");
+    const res = await fetch("/api/categories", {
+      method: isEditing ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(isEditing ? { id: editingCatId } : {}),
+        name: catName.trim(),
+        description: catDesc.trim(),
+        image: catImage || "/images/logo.png",
+      }),
+    });
+    if (res.ok) {
+      resetCategoryForm();
+      await loadAdminData();
+      showToast(isEditing ? "دسته‌بندی ویرایش شد ✅" : "دسته‌بندی اضافه شد 🌸");
     }
-  };
-
-  const handleStartEditCategory = (cat: CategoryItem) => {
-    setEditingCatId(cat.id);
-    setCatName(cat.name);
-    setCatDesc(cat.description || "");
-    setCatImage(cat.image || "");
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleDeleteCategory = async (
@@ -261,47 +242,38 @@ export default function AdminPage() {
     name: string,
     prodCount: number
   ) => {
-    const confirmed = window.confirm(
-      `هشدار: با حذف دسته‌بندی «${name}»، تمام ${toPersianDigits(
-        prodCount
-      )} محصول داخل آن نیز به‌طور کامل حذف خواهند شد.\nآیا از حذف مطمئن هستید؟`
-    );
-    if (!confirmed) return;
+    if (
+      !window.confirm(
+        `هشدار: با حذف دسته‌بندی «${name}»، تمام ${toPersianDigits(
+          prodCount
+        )} محصول داخل آن نیز به‌طور کامل حذف خواهند شد.\nآیا مطمئن هستید؟`
+      )
+    )
+      return;
 
-    try {
-      const res = await fetch(`/api/categories?id=${id}`, { method: "DELETE" });
-      if (res.ok) {
-        if (editingCatId === id) resetCategoryForm();
-        await loadAdminData();
-        showToast("دسته‌بندی و تمام محصولات آن حذف شدند");
-      } else {
-        showToast("خطا در حذف دسته‌بندی");
-      }
-    } catch {
-      showToast("خطا در ارتباط با سرور");
+    const res = await fetch(`/api/categories?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadAdminData();
+      showToast("دسته‌بندی و محصولات آن حذف شدند");
     }
   };
 
-  // تغییر تعداد مدل‌ها (لباس‌ها)
+  // --- محصولات ---
   const handleModelCountChange = (val: number) => {
     const count = Math.max(1, Math.min(20, val || 1));
     setModelCount(count);
     setModels((prev) => {
       if (count > prev.length) {
-        const extra = Array.from({ length: count - prev.length }, () => ({
-          name: "",
-          image: "",
-        }));
-        return [...prev, ...extra];
+        return [
+          ...prev,
+          ...Array.from({ length: count - prev.length }, () => ({
+            name: "",
+            image: "",
+          })),
+        ];
       }
       return prev.slice(0, count);
     });
-  };
-
-  const handleModelNameChange = (idx: number, name: string) => {
-    setModels((prev) =>
-      prev.map((m, i) => (i === idx ? { ...m, name } : m))
-    );
   };
 
   const handleModelImageUpload = async (
@@ -321,11 +293,7 @@ export default function AdminPage() {
           prev.map((m, i) => (i === idx ? { ...m, image: data.url } : m))
         );
         showToast(`تصویر مدل ${toPersianDigits(idx + 1)} آپلود شد 📸`);
-      } else {
-        showToast(data.error || "خطا در آپلود تصویر");
       }
-    } catch {
-      showToast("خطا در ارتباط با سرور");
     } finally {
       setUploadingModelIdx(null);
     }
@@ -335,12 +303,9 @@ export default function AdminPage() {
     setEditingProductId(null);
     setNewTitle("");
     setNewPrice("490000");
-    setNewDiscount("0");
-    setNewMaterial("۱۰۰٪ نخ پنبه لطیف");
-    setNewWashCare("شستشو با آب ۳۰ درجه، بدون سفیدکننده");
-    setNewShortDesc("");
+    setDiscountType("amount");
+    setDiscountValue("0");
     setNewDescription("");
-    setNewBadge("جدید");
     setInStock(true);
     setNewStock("10");
     setSelectedSizes(["S", "M", "L"]);
@@ -353,30 +318,18 @@ export default function AdminPage() {
     setNewTitle(prod.title);
     setNewCategory(prod.categorySlug);
 
-    const firstVar = prod.variants[0];
-    const hasDiscount = Boolean(
-      firstVar?.originalPrice && firstVar.originalPrice > firstVar.price
-    );
-    setNewPrice(
-      String(hasDiscount ? firstVar.originalPrice : firstVar?.price || 490000)
-    );
-    setNewDiscount(
-      String(
-        hasDiscount
-          ? (firstVar.originalPrice as number) - firstVar.price
-          : 0
-      )
+    const v0 = prod.variants[0];
+    const hasDiscount = Boolean(v0?.originalPrice && v0.originalPrice > v0.price);
+    setNewPrice(String(hasDiscount ? v0.originalPrice : v0?.price || 490000));
+    setDiscountType("amount");
+    setDiscountValue(
+      String(hasDiscount ? (v0.originalPrice as number) - v0.price : 0)
     );
 
-    setNewMaterial(prod.material);
-    setNewWashCare(prod.washCare);
-    setNewShortDesc(prod.shortDesc);
-    setNewDescription(prod.description);
-    setNewBadge(prod.badge || "");
-
+    setNewDescription(prod.description || prod.shortDesc || "");
     const totalStock = prod.variants.reduce((s, v) => s + v.stock, 0);
     setInStock(totalStock > 0);
-    setNewStock(String(totalStock > 0 ? firstVar?.stock || 10 : 10));
+    setNewStock(String(totalStock > 0 ? v0?.stock || 10 : 10));
 
     const uniqueSizes = Array.from(new Set(prod.variants.map((v) => v.size)));
     setSelectedSizes(uniqueSizes.length > 0 ? uniqueSizes : ["فری‌سایز"]);
@@ -390,14 +343,7 @@ export default function AdminPage() {
     }));
     setModelCount(loadedModels.length || 1);
     setModels(loadedModels.length > 0 ? loadedModels : [{ name: "", image: "" }]);
-
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const toggleSize = (sz: string) => {
-    setSelectedSizes((prev) =>
-      prev.includes(sz) ? prev.filter((item) => item !== sz) : [...prev, sz]
-    );
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -408,61 +354,105 @@ export default function AdminPage() {
     }
 
     const isEditing = Boolean(editingProductId);
-    try {
-      const res = await fetch("/api/products", {
-        method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(isEditing ? { id: editingProductId } : {}),
-          title: newTitle.trim(),
-          categorySlug: newCategory,
-          price: Number(newPrice),
-          discountAmount: Number(newDiscount) || 0,
-          shortDesc: newShortDesc,
-          description: newDescription,
-          material: newMaterial,
-          washCare: newWashCare,
-          badge: newBadge,
-          models,
-          sizes: selectedSizes,
-          inStock,
-          stock: Number(newStock),
-        }),
-      });
+    const res = await fetch("/api/products", {
+      method: isEditing ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(isEditing ? { id: editingProductId } : {}),
+        title: newTitle.trim(),
+        categorySlug: newCategory,
+        price: Number(newPrice),
+        discountType,
+        discountValue: Number(discountValue) || 0,
+        description: newDescription,
+        models,
+        sizes: selectedSizes,
+        inStock,
+        stock: Number(newStock),
+      }),
+    });
 
-      if (res.ok) {
-        resetProductForm();
-        await loadAdminData();
-        showToast(
-          isEditing
-            ? "تغییرات محصول با موفقیت ذخیره شد ✅"
-            : "محصول جدید در دیتابیس ثبت شد ✨"
-        );
-      } else {
-        const err = await res.json().catch(() => null);
-        showToast(err?.error || "خطا در ذخیره اطلاعات محصول");
-      }
-    } catch {
-      showToast("خطا در ارتباط با سرور");
+    if (res.ok) {
+      resetProductForm();
+      await loadAdminData();
+      showToast(isEditing ? "محصول ویرایش شد ✅" : "محصول ثبت شد ✨");
+    } else {
+      showToast("خطا در ذخیره محصول");
     }
   };
 
   const handleDeleteProduct = async (id: string) => {
     if (!window.confirm("آیا از حذف این محصول مطمئن هستید؟")) return;
-    try {
-      const res = await fetch(`/api/products?id=${id}`, { method: "DELETE" });
-      if (res.ok) {
-        if (editingProductId === id) resetProductForm();
-        await loadAdminData();
-        showToast("محصول با موفقیت حذف شد");
-      } else {
-        showToast("خطا در حذف محصول");
-      }
-    } catch {
-      showToast("خطا در ارتباط با سرور");
+    const res = await fetch(`/api/products?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      if (editingProductId === id) resetProductForm();
+      await loadAdminData();
+      showToast("محصول حذف شد");
     }
   };
 
+  // --- مدیریت نظرات ---
+  const handleToggleReviewApproval = async (id: string, current: boolean) => {
+    const res = await fetch("/api/reviews", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, isApproved: !current }),
+    });
+    if (res.ok) {
+      await loadAdminData();
+      showToast(!current ? "نظر تایید و نمایش داده شد" : "نظر مخفی شد");
+    }
+  };
+
+  const handleSaveReviewEdit = async (id: string) => {
+    const res = await fetch("/api/reviews", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id,
+        comment: editRevText,
+        adminReply: editRevReply,
+      }),
+    });
+    if (res.ok) {
+      setEditingRevId(null);
+      await loadAdminData();
+      showToast("ویرایش نظر و پاسخ مدیر ذخیره شد ✅");
+    }
+  };
+
+  const handleDeleteReview = async (id: string) => {
+    if (!window.confirm("آیا از حذف کامل این نظر مطمئن هستید؟")) return;
+    const res = await fetch(`/api/reviews?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadAdminData();
+      showToast("نظر حذف شد");
+    }
+  };
+
+  // --- مدیریت پرسش‌ها ---
+  const handleSaveQuestionAnswer = async (id: string, answer: string) => {
+    const res = await fetch("/api/questions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, answer }),
+    });
+    if (res.ok) {
+      await loadAdminData();
+      showToast("پاسخ شما ذخیره شد ✅");
+    }
+  };
+
+  const handleDeleteQuestion = async (id: string) => {
+    if (!window.confirm("آیا از حذف این پرسش مطمئن هستید؟")) return;
+    const res = await fetch(`/api/questions?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadAdminData();
+      showToast("پرسش حذف شد");
+    }
+  };
+
+  // --- سفارش و تنظیمات ---
   const handleUpdateOrder = async (
     orderId: string,
     field: "status" | "trackingCode",
@@ -471,42 +461,27 @@ export default function AdminPage() {
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, [field]: value } : o))
     );
-
-    try {
-      const res = await fetch("/api/orders", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: orderId, [field]: value }),
-      });
-
-      if (res.ok) {
-        showToast("تغییرات سفارش در دیتابیس ذخیره شد ✅");
-      }
-    } catch {
-      showToast("خطا در ذخیره تغییرات");
-    }
+    await fetch("/api/orders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: orderId, [field]: value }),
+    });
+    showToast("تغییرات سفارش ذخیره شد ✅");
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const res = await fetch("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          freeShippingThreshold: Number(freeShipping),
-          shippingCost: Number(shippingFee),
-          firstOrderDiscountPct: Number(firstDiscount),
-          returnWindowHours: Number(returnHours),
-        }),
-      });
-
-      if (res.ok) {
-        showToast("تنظیمات فروشگاه در دیتابیس ذخیره شد 💕");
-      }
-    } catch {
-      showToast("خطا در ذخیره تنظیمات");
-    }
+    const res = await fetch("/api/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        freeShippingThreshold: Number(freeShipping),
+        shippingCost: Number(shippingFee),
+        firstOrderDiscountPct: Number(firstDiscount),
+        returnWindowHours: Number(returnHours),
+      }),
+    });
+    if (res.ok) showToast("تنظیمات ذخیره شد 💕");
   };
 
   if (isCheckingAuth) {
@@ -527,14 +502,9 @@ export default function AdminPage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FBDDE5] text-[#7A3550]">
             <Lock className="h-7 w-7" />
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-[#7A3550]">
-              ورود به پنل مدیریت نرمی‌شاپ
-            </h1>
-            <p className="mt-1 text-xs text-[#75646B]">
-              لطفاً رمز عبور مدیر فروشگاه را وارد کنید
-            </p>
-          </div>
+          <h1 className="text-xl font-bold text-[#7A3550]">
+            ورود به پنل مدیریت نرمی‌شاپ
+          </h1>
           <input
             type="password"
             dir="ltr"
@@ -548,14 +518,8 @@ export default function AdminPage() {
             disabled={isLoggingIn}
             className="w-full rounded-xl bg-[#EF7FA3] py-3.5 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] cursor-pointer"
           >
-            {isLoggingIn ? "در حال بررسی..." : "ورود به پنل مدیریت"}
+            {isLoggingIn ? "در حال بررسی..." : "ورود"}
           </button>
-          <Link
-            href="/"
-            className="block text-xs text-[#75646B] hover:text-[#7A3550]"
-          >
-            بازگشت به صفحه اصلی فروشگاه
-          </Link>
         </form>
       </div>
     );
@@ -565,9 +529,14 @@ export default function AdminPage() {
     .filter((o) => o.status !== "cancelled")
     .reduce((sum, o) => sum + o.total, 0);
 
-  const previewBasePrice = Number(newPrice) || 0;
-  const previewDiscount = Math.max(0, Number(newDiscount) || 0);
-  const previewFinalPrice = Math.max(0, previewBasePrice - previewDiscount);
+  // پیش‌نمایش تخفیف دوتایی
+  const previewBase = Math.max(0, Number(newPrice) || 0);
+  const previewVal = Math.max(0, Number(discountValue) || 0);
+  const previewDiscountAmount =
+    discountType === "percent"
+      ? Math.round((previewBase * Math.min(100, previewVal)) / 100)
+      : previewVal;
+  const previewFinal = Math.max(0, previewBase - previewDiscountAmount);
 
   return (
     <div className="min-h-screen bg-[#FFF1F3] text-[#5A4A50]">
@@ -579,20 +548,14 @@ export default function AdminPage() {
               alt="لوگو"
               className="h-10 w-10 rounded-2xl object-cover"
             />
-            <div>
-              <h1 className="text-lg font-bold text-[#7A3550]">
-                پنل مدیریت نرمی‌شاپ
-              </h1>
-              <p className="text-xs text-[#75646B]">
-                مدیریت کامل دسته‌بندی‌ها، مدل‌های محصول، تخفیف و سفارش‌ها
-              </p>
-            </div>
+            <h1 className="text-lg font-bold text-[#7A3550]">
+              پنل مدیریت نرمی‌شاپ
+            </h1>
           </div>
-
           <div className="flex items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#FBDDE5] px-4 py-2.5 text-xs font-bold text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#FBDDE5] px-4 py-2.5 text-xs font-bold text-[#7A3550]"
             >
               <span>مشاهده فروشگاه</span>
               <ExternalLink className="h-4 w-4" />
@@ -600,7 +563,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={handleAdminLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-100 px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-100 px-3.5 py-2.5 text-xs font-bold text-rose-700 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               <span>خروج</span>
@@ -622,7 +585,7 @@ export default function AdminPage() {
               }`}
             >
               <LayoutDashboard className="h-5 w-5" />
-              <span>داشبورد و گزارش فروش</span>
+              <span>داشبورد</span>
             </button>
 
             <button
@@ -635,8 +598,22 @@ export default function AdminPage() {
               }`}
             >
               <Package className="h-5 w-5" />
+              <span>محصولات و دسته‌بندی‌ها</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("reviews")}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
+                activeTab === "reviews"
+                  ? "bg-[#EF7FA3] text-white"
+                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+              }`}
+            >
+              <MessageSquare className="h-5 w-5" />
               <span>
-                محصولات و دسته‌بندی‌ها ({toPersianDigits(productList.length)})
+                نظرات و پرسش‌ها (
+                {toPersianDigits(reviews.length + questions.length)})
               </span>
             </button>
 
@@ -650,7 +627,7 @@ export default function AdminPage() {
               }`}
             >
               <ShoppingBag className="h-5 w-5" />
-              <span>سفارش‌های مشتریان ({toPersianDigits(orders.length)})</span>
+              <span>سفارش‌ها ({toPersianDigits(orders.length)})</span>
             </button>
 
             <button
@@ -663,88 +640,45 @@ export default function AdminPage() {
               }`}
             >
               <Settings className="h-5 w-5" />
-              <span>تنظیمات ارسال و تخفیف</span>
+              <span>تنظیمات</span>
             </button>
           </nav>
         </aside>
 
         <main className="lg:col-span-9 space-y-6">
+          {/* داشبورد */}
           {activeTab === "dashboard" && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                  <p className="text-xs text-[#75646B]">فروش کل ثبت‌شده</p>
-                  <p className="mt-2 text-2xl font-bold text-[#7A3550]">
-                    {formatPrice(totalSales)}
-                  </p>
-                </div>
-                <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                  <p className="text-xs text-[#75646B]">تعداد کل سفارش‌ها</p>
-                  <p className="mt-2 text-2xl font-bold text-[#7A3550]">
-                    {toPersianDigits(orders.length)} سفارش
-                  </p>
-                </div>
-                <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                  <p className="text-xs text-[#75646B]">تنوع محصولات فعال</p>
-                  <p className="mt-2 text-2xl font-bold text-[#7A3550]">
-                    {toPersianDigits(productList.length)} محصول
-                  </p>
-                </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
+                <p className="text-xs text-[#75646B]">فروش کل</p>
+                <p className="mt-2 text-2xl font-bold text-[#7A3550]">
+                  {formatPrice(totalSales)}
+                </p>
               </div>
-
-              <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                <h2 className="text-base font-bold text-[#7A3550] mb-4">
-                  آخرین سفارش‌های دیتابیس
-                </h2>
-                {orders.length === 0 ? (
-                  <p className="text-xs text-[#75646B]">
-                    هنوز سفارشی ثبت نشده است.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {orders.slice(0, 5).map((ord) => (
-                      <div
-                        key={ord.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FFF1F3] p-4 text-xs"
-                      >
-                        <div>
-                          <span className="font-bold text-[#7A3550]">
-                            {ord.orderNumber}
-                          </span>{" "}
-                          — {ord.customerName} ({toPersianDigits(ord.phone)})
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="font-bold">
-                            {formatPrice(ord.total)}
-                          </span>
-                          <span
-                            className={`rounded-full px-3 py-1 font-bold ${
-                              STATUS_LABELS[ord.status]?.color || ""
-                            }`}
-                          >
-                            {STATUS_LABELS[ord.status]?.label || ord.status}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+              <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
+                <p className="text-xs text-[#75646B]">کل سفارش‌ها</p>
+                <p className="mt-2 text-2xl font-bold text-[#7A3550]">
+                  {toPersianDigits(orders.length)}
+                </p>
+              </div>
+              <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
+                <p className="text-xs text-[#75646B]">نظرات ثبت‌شده</p>
+                <p className="mt-2 text-2xl font-bold text-[#7A3550]">
+                  {toPersianDigits(reviews.length)}
+                </p>
               </div>
             </div>
           )}
 
+          {/* محصولات و دسته‌بندی‌ها */}
           {activeTab === "products" && (
             <div className="space-y-6">
-              {/* بخش ۱: مدیریت کامل دسته‌بندی‌ها */}
-              <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5">
+              {/* دسته‌بندی‌ها */}
+              <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-[#7A3550] flex items-center gap-2">
                     <FolderPlus className="h-5 w-5 text-[#EF7FA3]" />
-                    <span>
-                      {editingCatId
-                        ? "ویرایش دسته‌بندی"
-                        : "مدیریت و افزودن دسته‌بندی جدید"}
-                    </span>
+                    <span>مدیریت دسته‌بندی‌ها</span>
                   </h2>
                   {editingCatId && (
                     <button
@@ -752,20 +686,20 @@ export default function AdminPage() {
                       onClick={resetCategoryForm}
                       className="text-xs font-bold text-rose-600 cursor-pointer"
                     >
-                      انصراف از ویرایش
+                      انصراف
                     </button>
                   )}
                 </div>
 
                 <form
                   onSubmit={handleSaveCategory}
-                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 items-center"
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
                 >
                   <input
                     type="text"
                     value={catName}
                     onChange={(e) => setCatName(e.target.value)}
-                    placeholder="نام دسته‌بندی (مثلاً: جوراب و لگ)"
+                    placeholder="نام دسته‌بندی"
                     className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                   />
                   <input
@@ -775,15 +709,14 @@ export default function AdminPage() {
                     placeholder="توضیح کوتاه (اختیاری)"
                     className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                   />
-
-                  <label className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FBDDE5]/70 px-3 py-2.5 text-xs font-bold text-[#7A3550] hover:bg-[#FBDDE5] cursor-pointer">
+                  <label className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FBDDE5]/70 px-3 py-2.5 text-xs font-bold text-[#7A3550] cursor-pointer">
                     <Upload className="h-4 w-4" />
                     <span>
                       {isUploadingCatImg
                         ? "در حال آپلود..."
                         : catImage
                         ? "عکس انتخاب شد ✅"
-                        : "آپلود عکس دسته‌بندی"}
+                        : "آپلود عکس"}
                     </span>
                     <input
                       type="file"
@@ -792,16 +725,14 @@ export default function AdminPage() {
                       className="hidden"
                     />
                   </label>
-
                   <button
                     type="submit"
-                    className="rounded-xl bg-[#EF7FA3] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#D9648A] cursor-pointer"
+                    className="rounded-xl bg-[#EF7FA3] px-4 py-2.5 text-xs font-bold text-white cursor-pointer"
                   >
-                    {editingCatId ? "ذخیره تغییرات دسته‌بندی" : "+ ثبت دسته‌بندی"}
+                    {editingCatId ? "ذخیره ویرایش" : "+ ثبت دسته‌بندی"}
                   </button>
                 </form>
 
-                {/* لیست دسته‌بندی‌های فعلی با دکمه ویرایش و حذف */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-[#FBDDE5]">
                   {categories.map((c) => {
                     const pCount =
@@ -817,10 +748,7 @@ export default function AdminPage() {
                           <img
                             src={c.image || "/images/logo.png"}
                             alt={c.name}
-                            className="h-10 w-10 shrink-0 rounded-xl object-cover border border-[#FBDDE5]"
-                            onError={(e) => {
-                              e.currentTarget.src = "/images/logo.png";
-                            }}
+                            className="h-10 w-10 rounded-xl object-cover"
                           />
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-[#7A3550] truncate">
@@ -831,12 +759,16 @@ export default function AdminPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex gap-1.5">
                           <button
                             type="button"
-                            onClick={() => handleStartEditCategory(c)}
-                            className="rounded-lg bg-white p-1.5 text-blue-600 hover:bg-blue-50 cursor-pointer"
-                            title="ویرایش دسته‌بندی"
+                            onClick={() => {
+                              setEditingCatId(c.id);
+                              setCatName(c.name);
+                              setCatDesc(c.description || "");
+                              setCatImage(c.image || "");
+                            }}
+                            className="rounded-lg bg-white p-1.5 text-blue-600 cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -845,8 +777,7 @@ export default function AdminPage() {
                             onClick={() =>
                               handleDeleteCategory(c.id, c.name, pCount)
                             }
-                            className="rounded-lg bg-white p-1.5 text-rose-500 hover:bg-rose-50 cursor-pointer"
-                            title="حذف دسته‌بندی و تمام محصولات آن"
+                            className="rounded-lg bg-white p-1.5 text-rose-500 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -857,42 +788,33 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* بخش ۲: فرم افزودن / ویرایش محصول با انواع لباس، موجودی و تخفیف */}
+              {/* فرم ساده‌شده محصول + تخفیف دوتایی */}
               <form
                 onSubmit={handleSaveProduct}
                 className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5"
               >
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-[#7A3550] flex items-center gap-2">
-                    {editingProductId ? (
-                      <>
-                        <Pencil className="h-5 w-5 text-[#EF7FA3]" />
-                        <span>در حال ویرایش محصول</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="h-5 w-5 text-[#EF7FA3]" />
-                        <span>افزودن محصول جدید</span>
-                      </>
-                    )}
+                    <Plus className="h-5 w-5 text-[#EF7FA3]" />
+                    <span>
+                      {editingProductId ? "ویرایش محصول" : "افزودن محصول جدید"}
+                    </span>
                   </h2>
-
                   {editingProductId && (
                     <button
                       type="button"
                       onClick={resetProductForm}
-                      className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                      className="text-xs font-bold text-rose-600 cursor-pointer"
                     >
-                      انصراف از ویرایش
+                      انصراف
                     </button>
                   )}
                 </div>
 
-                {/* نام محصول، دسته‌بندی و تعداد مدل‌های لباس */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                      نام اصلی محصول *
+                      نام محصول *
                     </label>
                     <input
                       type="text"
@@ -904,7 +826,7 @@ export default function AdminPage() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                      دسته‌بندی اصلی *
+                      دسته‌بندی *
                     </label>
                     <select
                       value={newCategory}
@@ -920,7 +842,7 @@ export default function AdminPage() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                      تعداد مدل / لباس در این محصول
+                      تعداد مدل / لباس
                     </label>
                     <input
                       type="number"
@@ -935,66 +857,66 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* لیست داینامیک مدل‌ها (عنوان + آپلود عکس اختصاصی برای هر مدل) */}
-                <div className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-3">
+                {/* لیست مدل‌ها */}
+                <div className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-2.5">
                   <p className="text-xs font-bold text-[#7A3550]">
-                    مشخصات هر مدل / لباس ({toPersianDigits(modelCount)} مورد):
+                    مشخصات هر مدل ({toPersianDigits(modelCount)} مورد):
                   </p>
-                  <div className="space-y-2.5">
-                    {models.map((m, idx) => (
-                      <div
-                        key={idx}
-                        className="flex flex-wrap items-center gap-3 rounded-xl bg-white p-2.5 border border-[#FBDDE5]"
-                      >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FBDDE5] text-xs font-bold text-[#7A3550]">
-                          {toPersianDigits(idx + 1)}
+                  {models.map((m, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-wrap items-center gap-3 rounded-xl bg-white p-2.5 border border-[#FBDDE5]"
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FBDDE5] text-xs font-bold text-[#7A3550]">
+                        {toPersianDigits(idx + 1)}
+                      </span>
+                      <input
+                        type="text"
+                        value={m.name}
+                        onChange={(e) =>
+                          setModels((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? { ...item, name: e.target.value }
+                                : item
+                            )
+                          )
+                        }
+                        placeholder={`عنوان مدل ${toPersianDigits(idx + 1)}`}
+                        className="flex-1 min-w-[160px] rounded-lg bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5]"
+                      />
+                      {m.image && (
+                        <img
+                          src={m.image}
+                          alt={`مدل ${idx + 1}`}
+                          className="h-10 w-10 rounded-lg object-cover"
+                        />
+                      )}
+                      <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#FBDDE5] px-3 py-2 text-xs font-bold text-[#7A3550] cursor-pointer">
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>
+                          {uploadingModelIdx === idx
+                            ? "آپلود..."
+                            : m.image
+                            ? "تغییر عکس"
+                            : "آپلود عکس"}
                         </span>
                         <input
-                          type="text"
-                          value={m.name}
-                          onChange={(e) =>
-                            handleModelNameChange(idx, e.target.value)
-                          }
-                          placeholder={`عنوان لباس ${toPersianDigits(
-                            idx + 1
-                          )} (مثلاً: خرسی قهوه‌ای)`}
-                          className="flex-1 min-w-[180px] rounded-lg bg-[#FFF1F3] px-3 py-2 text-xs border border-[#FBDDE5]"
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => handleModelImageUpload(idx, e)}
+                          className="hidden"
                         />
-
-                        {m.image && (
-                          <img
-                            src={m.image}
-                            alt={`مدل ${idx + 1}`}
-                            className="h-10 w-10 rounded-lg object-cover border border-[#FBDDE5]"
-                          />
-                        )}
-
-                        <label className="inline-flex items-center gap-1.5 rounded-lg bg-[#FBDDE5] px-3 py-2 text-xs font-bold text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white cursor-pointer">
-                          <Upload className="h-3.5 w-3.5" />
-                          <span>
-                            {uploadingModelIdx === idx
-                              ? "در حال آپلود..."
-                              : m.image
-                              ? "تغییر عکس"
-                              : "آپلود عکس"}
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => handleModelImageUpload(idx, e)}
-                            className="hidden"
-                          />
-                        </label>
-                      </div>
-                    ))}
-                  </div>
+                      </label>
+                    </div>
+                  ))}
                 </div>
 
-                {/* قیمت، تخفیف و وضعیت موجودی */}
+                {/* قیمت، تخفیف دوحالته (مبلغی / درصدی) و موجودی */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div>
                     <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                      قیمت اصلی محصول (تومان)
+                      قیمت اصلی (تومان)
                     </label>
                     <input
                       type="number"
@@ -1006,14 +928,31 @@ export default function AdminPage() {
                   <div>
                     <label className="flex items-center gap-1 text-[11px] font-bold text-[#7A3550] mb-1">
                       <Tag className="h-3 w-3 text-[#EF7FA3]" />
-                      مبلغ تخفیف (تومان)
+                      نوع تخفیف
+                    </label>
+                    <select
+                      value={discountType}
+                      onChange={(e) =>
+                        setDiscountType(e.target.value as "amount" | "percent")
+                      }
+                      className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] font-bold text-[#7A3550]"
+                    >
+                      <option value="amount">مبلغی (تومان)</option>
+                      <option value="percent">درصدی (٪)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                      {discountType === "percent"
+                        ? "درصد تخفیف (۰ تا ۱۰۰)"
+                        : "مبلغ تخفیف (تومان)"}
                     </label>
                     <input
                       type="number"
                       min={0}
-                      value={newDiscount}
-                      onChange={(e) => setNewDiscount(e.target.value)}
-                      placeholder="۰ (بدون تخفیف)"
+                      max={discountType === "percent" ? 100 : undefined}
+                      value={discountValue}
+                      onChange={(e) => setDiscountValue(e.target.value)}
                       className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                     />
                   </div>
@@ -1028,13 +967,15 @@ export default function AdminPage() {
                       }
                       className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] font-bold text-[#7A3550]"
                     >
-                      <option value="available">موجود در انبار</option>
+                      <option value="available">موجود</option>
                       <option value="unavailable">ناموجود</option>
                     </select>
                   </div>
+                </div>
 
+                <div className="flex flex-wrap items-center gap-4">
                   {inStock && (
-                    <div>
+                    <div className="w-40">
                       <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
                         تعداد موجودی هر سایز
                       </label>
@@ -1043,76 +984,59 @@ export default function AdminPage() {
                         min={1}
                         value={newStock}
                         onChange={(e) => setNewStock(e.target.value)}
-                        className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+                        className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2 text-xs border border-[#FBDDE5]"
                       />
+                    </div>
+                  )}
+
+                  {previewDiscountAmount > 0 && (
+                    <div className="inline-flex items-center gap-3 rounded-xl bg-[#E3F4E8] px-4 py-2 text-xs font-bold text-[#2E8B57] mt-4">
+                      <span>پیش‌نمایش قیمت:</span>
+                      <span className="line-through text-[#75646B]">
+                        {formatPrice(previewBase)}
+                      </span>
+                      <span className="text-[#7A3550]">
+                        {formatPrice(previewFinal)}
+                      </span>
+                      <span>
+                        (
+                        {discountType === "percent"
+                          ? `${toPersianDigits(previewVal)}٪`
+                          : formatPrice(previewDiscountAmount)}{" "}
+                        تخفیف)
+                      </span>
                     </div>
                   )}
                 </div>
 
-                {/* پیش‌نمایش زنده تخفیف */}
-                {previewDiscount > 0 && (
-                  <div className="inline-flex items-center gap-3 rounded-xl bg-[#E3F4E8] px-4 py-2 text-xs font-bold text-[#2E8B57]">
-                    <span>پیش‌نمایش قیمت در سایت:</span>
-                    <span className="line-through text-[#75646B]">
-                      {formatPrice(previewBasePrice)}
-                    </span>
-                    <span className="text-[#7A3550]">
-                      {formatPrice(previewFinalPrice)}
-                    </span>
-                    <span>({formatPrice(previewDiscount)} تخفیف)</span>
-                  </div>
-                )}
-
-                {/* سایر مشخصات و توضیحات */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <input
-                    type="text"
-                    value={newMaterial}
-                    onChange={(e) => setNewMaterial(e.target.value)}
-                    placeholder="جنس پارچه"
-                    className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
-                  />
-                  <input
-                    type="text"
-                    value={newWashCare}
-                    onChange={(e) => setNewWashCare(e.target.value)}
-                    placeholder="نحوه شستشو"
-                    className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
-                  />
-                  <input
-                    type="text"
-                    value={newBadge}
-                    onChange={(e) => setNewBadge(e.target.value)}
-                    placeholder="برچسب (مثلاً: جدید)"
-                    className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* تک فیلد توضیحات محصول */}
+                <div>
+                  <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
+                    توضیحات محصول
+                  </label>
                   <textarea
-                    rows={2}
-                    value={newShortDesc}
-                    onChange={(e) => setNewShortDesc(e.target.value)}
-                    placeholder="توضیح کوتاه محصول (بالای دکمه خرید)..."
-                    className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
-                  />
-                  <textarea
-                    rows={2}
+                    rows={3}
                     value={newDescription}
                     onChange={(e) => setNewDescription(e.target.value)}
-                    placeholder="توضیحات تکمیلی محصول (تب توضیحات)..."
-                    className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
+                    placeholder="تمام جزئیات محصول، جنس، تن‌خور و راهنمای شستشو را یکجا اینجا بنویسید..."
+                    className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                   />
                 </div>
 
-                {/* انتخاب سایزها */}
-                <div className="flex flex-wrap items-center gap-2 text-xs pt-2 border-t border-[#FBDDE5]">
+                {/* سایزها */}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-bold text-[#7A3550]">سایزهای فعال:</span>
                   {["S", "M", "L", "XL", "فری‌سایز"].map((sz) => (
                     <button
                       key={sz}
                       type="button"
-                      onClick={() => toggleSize(sz)}
+                      onClick={() =>
+                        setSelectedSizes((prev) =>
+                          prev.includes(sz)
+                            ? prev.filter((item) => item !== sz)
+                            : [...prev, sz]
+                        )
+                      }
                       className={`rounded-full px-3 py-1 font-bold cursor-pointer ${
                         selectedSizes.includes(sz)
                           ? "bg-[#EF7FA3] text-white"
@@ -1128,9 +1052,7 @@ export default function AdminPage() {
                   type="submit"
                   className="rounded-xl bg-[#EF7FA3] px-6 py-3 text-xs font-bold text-white hover:bg-[#D9648A] cursor-pointer"
                 >
-                  {editingProductId
-                    ? "ذخیره تغییرات محصول ✅"
-                    : "ثبت محصول در دیتابیس"}
+                  {editingProductId ? "ذخیره تغییرات ✅" : "ثبت محصول"}
                 </button>
               </form>
 
@@ -1140,9 +1062,8 @@ export default function AdminPage() {
                   <thead className="border-b border-[#FBDDE5] text-[#7A3550]">
                     <tr>
                       <th className="pb-3">تصویر</th>
-                      <th className="pb-3">عنوان محصول</th>
+                      <th className="pb-3">نام محصول</th>
                       <th className="pb-3">دسته‌بندی</th>
-                      <th className="pb-3">مدل‌ها</th>
                       <th className="pb-3">قیمت</th>
                       <th className="pb-3">وضعیت</th>
                       <th className="pb-3">عملیات</th>
@@ -1155,31 +1076,19 @@ export default function AdminPage() {
                         0
                       );
                       const v0 = prod.variants[0];
-                      const uniqueModelCount = new Set(
-                        prod.variants.map((v) => v.colorName)
-                      ).size;
-
                       return (
                         <tr key={prod.id}>
                           <td className="py-3">
-                            <div className="h-12 w-10 overflow-hidden rounded-lg bg-[#FFF1F3]">
-                              <img
-                                src={prod.images[0] || "/images/logo.png"}
-                                alt={prod.title}
-                                className="h-full w-full object-cover"
-                                onError={(e) =>
-                                  (e.currentTarget.src = "/images/logo.png")
-                                }
-                              />
-                            </div>
+                            <img
+                              src={prod.images[0] || "/images/logo.png"}
+                              alt={prod.title}
+                              className="h-12 w-10 rounded-lg object-cover"
+                            />
                           </td>
                           <td className="py-3.5 font-bold text-[#5A4A50]">
                             {prod.title}
                           </td>
                           <td className="py-3.5">{prod.categoryName}</td>
-                          <td className="py-3.5">
-                            {toPersianDigits(uniqueModelCount)} مدل
-                          </td>
                           <td className="py-3.5 font-semibold text-[#7A3550]">
                             {v0?.originalPrice && v0.originalPrice > v0.price && (
                               <span className="block text-[10px] text-[#75646B] line-through">
@@ -1204,16 +1113,14 @@ export default function AdminPage() {
                               <button
                                 type="button"
                                 onClick={() => handleStartEditProduct(prod)}
-                                className="text-blue-600 hover:text-blue-800 cursor-pointer"
-                                title="ویرایش محصول"
+                                className="text-blue-600 cursor-pointer"
                               >
                                 <Pencil className="h-4 w-4" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteProduct(prod.id)}
-                                className="text-rose-500 hover:text-rose-700 cursor-pointer"
-                                title="حذف محصول"
+                                className="text-rose-500 cursor-pointer"
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>
@@ -1228,144 +1135,307 @@ export default function AdminPage() {
             </div>
           )}
 
-          {activeTab === "orders" && (
-            <div className="space-y-4">
-              {orders.length === 0 ? (
-                <div className="rounded-[24px] bg-[#FFF9F9] p-8 text-center text-sm text-[#75646B] border border-[#FBDDE5]">
-                  هنوز سفارشی در دیتابیس ثبت نشده است.
-                </div>
-              ) : (
-                orders.map((order) => (
-                  <div
-                    key={order.id}
-                    className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#FBDDE5] pb-4">
-                      <div>
-                        <h3 className="text-base font-bold text-[#7A3550]">
-                          سفارش {order.orderNumber} — {order.customerName}
-                        </h3>
-                        <p className="text-xs text-[#75646B] mt-0.5">
-                          موبایل: {toPersianDigits(order.phone)} | شهر:{" "}
-                          {order.province}، {order.city} | مبلغ:{" "}
-                          <strong>{formatPrice(order.total)}</strong>
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <select
-                          value={order.status}
-                          onChange={(e) =>
-                            handleUpdateOrder(order.id, "status", e.target.value)
-                          }
-                          className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-bold text-[#7A3550] border border-[#FBDDE5]"
-                        >
-                          <option value="registered">ثبت شده</option>
-                          <option value="preparing">در حال آماده‌سازی</option>
-                          <option value="shipped">تحویل به پست</option>
-                          <option value="delivered">تحویل شده</option>
-                          <option value="cancelled">لغو شده</option>
-                        </select>
-
-                        <div className="flex items-center gap-1.5 rounded-xl bg-[#FFF1F3] px-3 py-1.5 border border-[#FBDDE5]">
-                          <Truck className="h-4 w-4 text-[#EF7FA3]" />
-                          <input
-                            type="text"
-                            defaultValue={order.trackingCode || ""}
-                            onBlur={(e) =>
-                              handleUpdateOrder(
-                                order.id,
-                                "trackingCode",
-                                e.target.value
-                              )
-                            }
-                            placeholder="کد رهگیری پستی..."
-                            className="w-32 bg-transparent text-xs focus:outline-none"
-                          />
+          {/* تب جدید: مدیریت نظرات و پرسش‌وپاسخ */}
+          {activeTab === "reviews" && (
+            <div className="space-y-8">
+              {/* نظرات کاربران */}
+              <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
+                <h2 className="text-base font-bold text-[#7A3550]">
+                  مدیریت نظرات کاربران ({toPersianDigits(reviews.length)})
+                </h2>
+                {reviews.length === 0 ? (
+                  <p className="text-xs text-[#75646B]">
+                    هنوز نظری ثبت نشده است.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {reviews.map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5] space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-sm font-bold text-[#7A3550]">
+                              {rev.authorName}
+                            </span>{" "}
+                            <span className="text-xs text-[#75646B]">
+                              — محصول: {rev.product?.title}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[#5A4A50]">
+                              <Star className="h-3.5 w-3.5 fill-[#F2B84B] text-[#F2B84B]" />
+                              {toPersianDigits(rev.rating)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleReviewApproval(
+                                  rev.id,
+                                  rev.isApproved
+                                )
+                              }
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                                rev.isApproved
+                                  ? "bg-[#E3F4E8] text-[#2E8B57]"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {rev.isApproved ? (
+                                <Eye className="h-3.5 w-3.5" />
+                              ) : (
+                                <EyeOff className="h-3.5 w-3.5" />
+                              )}
+                              <span>
+                                {rev.isApproved ? "نمایش در سایت" : "مخفی شده"}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingRevId(rev.id);
+                                setEditRevText(rev.comment);
+                                setEditRevReply(rev.adminReply || "");
+                              }}
+                              className="rounded-lg bg-white p-1.5 text-blue-600 cursor-pointer"
+                              title="ویرایش و پاسخ"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReview(rev.id)}
+                              className="rounded-lg bg-white p-1.5 text-rose-500 cursor-pointer"
+                              title="حذف کامل"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    </div>
 
-                    <div className="space-y-1.5 text-xs">
-                      {order.items?.map((it: any) => (
-                        <p key={it.id} className="text-[#5A4A50]">
-                          • {it.variant?.product?.title} (مدل:{" "}
-                          {it.variant?.colorName} | سایز: {it.variant?.size}) —{" "}
-                          {toPersianDigits(it.quantity)} عدد
-                        </p>
-                      ))}
-                    </div>
+                        {editingRevId === rev.id ? (
+                          <div className="space-y-2 pt-2">
+                            <textarea
+                              rows={2}
+                              value={editRevText}
+                              onChange={(e) => setEditRevText(e.target.value)}
+                              placeholder="ویرایش متن نظر..."
+                              className="w-full rounded-xl bg-white p-2.5 text-xs border border-[#FBDDE5]"
+                            />
+                            <input
+                              type="text"
+                              value={editRevReply}
+                              onChange={(e) => setEditRevReply(e.target.value)}
+                              placeholder="پاسخ مدیر فروشگاه به این نظر..."
+                              className="w-full rounded-xl bg-white p-2.5 text-xs border border-[#FBDDE5]"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleSaveReviewEdit(rev.id)}
+                                className="rounded-lg bg-[#EF7FA3] px-4 py-1.5 text-xs font-bold text-white cursor-pointer"
+                              >
+                                ذخیره
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingRevId(null)}
+                                className="rounded-lg bg-white px-4 py-1.5 text-xs font-bold text-[#75646B] cursor-pointer"
+                              >
+                                انصراف
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-xs text-[#5A4A50] leading-6">
+                              {rev.comment}
+                            </p>
+                            {rev.imageUrl && (
+                              <img
+                                src={rev.imageUrl}
+                                alt="عکس مشتری"
+                                className="h-16 w-16 rounded-lg object-cover border border-[#FBDDE5]"
+                              />
+                            )}
+                            {rev.adminReply && (
+                              <p className="text-xs text-[#2E8B57] font-semibold">
+                                پاسخ شما: {rev.adminReply}
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))
-              )}
+                )}
+              </div>
+
+              {/* مدیریت پرسش و پاسخ */}
+              <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
+                <h2 className="text-base font-bold text-[#7A3550]">
+                  مدیریت پرسش و پاسخ‌ها ({toPersianDigits(questions.length)})
+                </h2>
+                {questions.length === 0 ? (
+                  <p className="text-xs text-[#75646B]">
+                    هنوز پرسشی ثبت نشده است.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {questions.map((q) => (
+                      <div
+                        key={q.id}
+                        className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5] space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-[#7A3550]">
+                            {q.authorName} — {q.product?.title}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteQuestion(q.id)}
+                            className="rounded-lg bg-white p-1.5 text-rose-500 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <p className="text-xs font-semibold text-[#5A4A50]">
+                          {q.question}
+                        </p>
+                        <input
+                          type="text"
+                          defaultValue={q.answer || ""}
+                          onBlur={(e) =>
+                            handleSaveQuestionAnswer(q.id, e.target.value)
+                          }
+                          placeholder="پاسخ خود را بنویسید و بیرون کادر کلیک کنید تا ذخیره شود..."
+                          className="w-full rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
+          {/* سفارش‌ها */}
+          {activeTab === "orders" && (
+            <div className="space-y-4">
+              {orders.map((order) => (
+                <div
+                  key={order.id}
+                  className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-base font-bold text-[#7A3550]">
+                        {order.orderNumber} — {order.customerName}
+                      </h3>
+                      <p className="text-xs text-[#75646B]">
+                        {toPersianDigits(order.phone)} |{" "}
+                        {formatPrice(order.total)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <select
+                        value={order.status}
+                        onChange={(e) =>
+                          handleUpdateOrder(order.id, "status", e.target.value)
+                        }
+                        className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-bold border border-[#FBDDE5]"
+                      >
+                        <option value="registered">ثبت شده</option>
+                        <option value="preparing">در حال آماده‌سازی</option>
+                        <option value="shipped">تحویل به پست</option>
+                        <option value="delivered">تحویل شده</option>
+                        <option value="cancelled">لغو شده</option>
+                      </select>
+                      <div className="flex items-center gap-1 rounded-xl bg-[#FFF1F3] px-3 py-1.5 border border-[#FBDDE5]">
+                        <Truck className="h-4 w-4 text-[#EF7FA3]" />
+                        <input
+                          type="text"
+                          defaultValue={order.trackingCode || ""}
+                          onBlur={(e) =>
+                            handleUpdateOrder(
+                              order.id,
+                              "trackingCode",
+                              e.target.value
+                            )
+                          }
+                          placeholder="کد رهگیری..."
+                          className="w-28 bg-transparent text-xs focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* تنظیمات */}
           {activeTab === "settings" && (
             <form
               onSubmit={handleSaveSettings}
-              className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-5 max-w-2xl"
+              className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4 max-w-2xl"
             >
               <h2 className="text-lg font-bold text-[#7A3550]">
-                تنظیمات تجاری فروشگاه (ذخیره در دیتابیس)
+                تنظیمات فروشگاه
               </h2>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-[#7A3550] mb-1.5">
+                  <label className="block text-xs font-bold mb-1">
                     آستانه ارسال رایگان (تومان)
                   </label>
                   <input
                     type="number"
                     value={freeShipping}
                     onChange={(e) => setFreeShipping(Number(e.target.value))}
-                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-3 text-sm border border-[#FBDDE5]"
+                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-2.5 text-sm border border-[#FBDDE5]"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-[#7A3550] mb-1.5">
+                  <label className="block text-xs font-bold mb-1">
                     هزینه ارسال ثابت (تومان)
                   </label>
                   <input
                     type="number"
                     value={shippingFee}
                     onChange={(e) => setShippingFee(Number(e.target.value))}
-                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-3 text-sm border border-[#FBDDE5]"
+                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-2.5 text-sm border border-[#FBDDE5]"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-[#7A3550] mb-1.5">
-                    درصد تخفیف خرید اول (کد NARMI10)
+                  <label className="block text-xs font-bold mb-1">
+                    درصد تخفیف خرید اول
                   </label>
                   <input
                     type="number"
                     value={firstDiscount}
                     onChange={(e) => setFirstDiscount(Number(e.target.value))}
-                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-3 text-sm border border-[#FBDDE5]"
+                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-2.5 text-sm border border-[#FBDDE5]"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-[#7A3550] mb-1.5">
-                    مهلت ضمانت تعویض سایز (ساعت)
+                  <label className="block text-xs font-bold mb-1">
+                    مهلت تعویض (ساعت)
                   </label>
                   <input
                     type="number"
                     value={returnHours}
                     onChange={(e) => setReturnHours(Number(e.target.value))}
-                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-3 text-sm border border-[#FBDDE5]"
+                    className="w-full rounded-xl bg-[#FFF1F3] px-4 py-2.5 text-sm border border-[#FBDDE5]"
                   />
                 </div>
               </div>
-
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#EF7FA3] px-6 py-3 text-sm font-bold text-white shadow-narmi hover:bg-[#D9648A] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#EF7FA3] px-6 py-3 text-sm font-bold text-white cursor-pointer"
               >
                 <Save className="h-4 w-4" />
-                <span>ذخیره تنظیمات در دیتابیس</span>
+                <span>ذخیره</span>
               </button>
             </form>
           )}

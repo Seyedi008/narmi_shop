@@ -14,12 +14,36 @@ import {
   X,
   ChevronRight,
   ChevronLeft,
+  Camera,
+  ThumbsUp,
+  MessageSquare,
+  HelpCircle,
+  Send,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
 import { PRODUCTS, STORE_CONFIG, ProductItem } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import { formatPrice, toPersianDigits } from "@/lib/utils";
+
+interface ReviewItem {
+  id: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  imageUrl?: string | null;
+  helpfulCount: number;
+  adminReply?: string | null;
+  createdAt: string;
+}
+
+interface QuestionItem {
+  id: string;
+  authorName: string;
+  question: string;
+  answer?: string | null;
+  createdAt: string;
+}
 
 function ProductDetailContent() {
   const params = useParams();
@@ -29,21 +53,49 @@ function ProductDetailContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
 
-  const { addToCart, toggleWishlist, wishlist } = useCart();
+  const { addToCart, toggleWishlist, wishlist, showToast } = useCart();
 
   const [selectedModelName, setSelectedModelName] = useState("");
   const [selectedSize, setSelectedSize] = useState("");
-  const [activeTab, setActiveTab] = useState<"desc" | "size" | "reviews">("desc");
+  const [activeTab, setActiveTab] = useState<"desc" | "reviews" | "qa">("desc");
   const [isSizeModalOpen, setIsSizeModalOpen] = useState(false);
   const [sizeError, setSizeError] = useState(false);
+
+  // نظرات واقعی
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [revName, setRevName] = useState("");
+  const [revRating, setRevRating] = useState(5);
+  const [revComment, setRevComment] = useState("");
+  const [revImageUrl, setRevImageUrl] = useState("");
+  const [isUploadingRevImg, setIsUploadingRevImg] = useState(false);
+  const [isSubmittingRev, setIsSubmittingRev] = useState(false);
+  const [lightboxImg, setLightboxImg] = useState<string | null>(null);
+
+  // پرسش و پاسخ واقعی
+  const [questions, setQuestions] = useState<QuestionItem[]>([]);
+  const [qName, setQName] = useState("");
+  const [qText, setQText] = useState("");
+  const [isSubmittingQ, setIsSubmittingQ] = useState(false);
+
+  const loadFeedback = async (prodId: string) => {
+    try {
+      const [revRes, qRes] = await Promise.all([
+        fetch(`/api/reviews?productId=${encodeURIComponent(prodId)}`),
+        fetch(`/api/questions?productId=${encodeURIComponent(prodId)}`),
+      ]);
+      if (revRes.ok) setReviews(await revRes.json());
+      if (qRes.ok) setQuestions(await qRes.json());
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     setIsLoading(true);
     fetch("/api/products")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: ProductItem[] | null) => {
-        const list =
-          Array.isArray(data) && data.length > 0 ? data : PRODUCTS;
+        const list = Array.isArray(data) && data.length > 0 ? data : PRODUCTS;
         const found =
           list.find((p) => p.slug === slugParam || p.id === slugParam) ||
           list[0];
@@ -53,13 +105,12 @@ function ProductDetailContent() {
 
         const firstModel = found.variants[0]?.colorName || "";
         setSelectedModelName(firstModel);
-
         const modelVariants = found.variants.filter(
           (v) => v.colorName === firstModel
         );
-        setSelectedSize(
-          modelVariants.length > 0 ? modelVariants[0].size : ""
-        );
+        setSelectedSize(modelVariants.length > 0 ? modelVariants[0].size : "");
+
+        loadFeedback(found.id);
       })
       .catch(() => {
         const fallback =
@@ -69,6 +120,115 @@ function ProductDetailContent() {
       })
       .finally(() => setIsLoading(false));
   }, [slugParam]);
+
+  const handleReviewImageUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingRevImg(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      const data = await res.json();
+      if (res.ok && data.url) {
+        setRevImageUrl(data.url);
+        showToast("عکس تن‌خور/محصول شما بارگذاری شد 📸");
+      } else {
+        showToast("خطا در آپلود عکس");
+      }
+    } catch {
+      showToast("خطا در ارتباط با سرور");
+    } finally {
+      setIsUploadingRevImg(false);
+    }
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!product) return;
+    if (!revName.trim() || !revComment.trim()) {
+      showToast("لطفاً نام و متن نظر خود را بنویسید");
+      return;
+    }
+
+    setIsSubmittingRev(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: product.id,
+          authorName: revName.trim(),
+          rating: revRating,
+          comment: revComment.trim(),
+          imageUrl: revImageUrl || null,
+        }),
+      });
+      if (res.ok) {
+        setRevName("");
+        setRevRating(5);
+        setRevComment("");
+        setRevImageUrl("");
+        await loadFeedback(product.id);
+        showToast("ممنون! نظر و امتیاز شما با موفقیت ثبت شد 💕");
+      } else {
+        showToast("خطا در ثبت نظر");
+      }
+    } catch {
+      showToast("خطا در ارتباط با سرور");
+    } finally {
+      setIsSubmittingRev(false);
+    }
+  };
+
+  const handleHelpfulVote = async (reviewId: string) => {
+    setReviews((prev) =>
+      prev.map((r) =>
+        r.id === reviewId ? { ...r, helpfulCount: r.helpfulCount + 1 } : r
+      )
+    );
+    await fetch("/api/reviews", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: reviewId, helpful: true }),
+    }).catch(() => {});
+  };
+
+  const handleSubmitQuestion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!product) return;
+    if (!qName.trim() || !qText.trim()) {
+      showToast("لطفاً نام و متن پرسش خود را وارد کنید");
+      return;
+    }
+
+    setIsSubmittingQ(true);
+    try {
+      const res = await fetch("/api/questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: product.id,
+          authorName: qName.trim(),
+          question: qText.trim(),
+        }),
+      });
+      if (res.ok) {
+        setQName("");
+        setQText("");
+        await loadFeedback(product.id);
+        showToast("پرسش شما ثبت شد؛ به‌زودی پاسخ داده می‌شود ✨");
+      } else {
+        showToast("خطا در ثبت پرسش");
+      }
+    } catch {
+      showToast("خطا در ارتباط با سرور");
+    } finally {
+      setIsSubmittingQ(false);
+    }
+  };
 
   if (isLoading || !product) {
     return (
@@ -83,17 +243,14 @@ function ProductDetailContent() {
       ? product.images
       : ["/images/logo.png"];
 
-  // استخراج لیست یکتای مدل‌ها/لباس‌ها همراه با اندیس عکس اختصاصی هر مدل
   const uniqueModels = Array.from(
     new Map(product.variants.map((v) => [v.colorName, v])).values()
   );
 
-  const activeModelName =
-    selectedModelName || uniqueModels[0]?.colorName || "";
+  const activeModelName = selectedModelName || uniqueModels[0]?.colorName || "";
   const variantsForModel = product.variants.filter(
     (v) => v.colorName === activeModelName
   );
-
   const activeVariant =
     variantsForModel.find((v) => v.size === selectedSize) || variantsForModel[0];
   const isOutOfStock = !activeVariant || activeVariant.stock <= 0;
@@ -104,11 +261,16 @@ function ProductDetailContent() {
   const hasDiscount = Boolean(originalPrice && originalPrice > currentPrice);
   const discountValue = hasDiscount ? (originalPrice as number) - currentPrice : 0;
 
+  const avgRating =
+    reviews.length > 0
+      ? (
+          reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
+        ).toFixed(1)
+      : product.rating;
+
   const handleSelectModel = (modelName: string, modelIdx: number) => {
     setSelectedModelName(modelName);
-    if (productImages[modelIdx]) {
-      setActiveImageIdx(modelIdx);
-    }
+    if (productImages[modelIdx]) setActiveImageIdx(modelIdx);
     const nextVariants = product.variants.filter(
       (v) => v.colorName === modelName
     );
@@ -118,16 +280,6 @@ function ProductDetailContent() {
     ) {
       setSelectedSize(nextVariants[0].size);
     }
-  };
-
-  const handleNextImage = () => {
-    setActiveImageIdx((prev) => (prev + 1) % productImages.length);
-  };
-
-  const handlePrevImage = () => {
-    setActiveImageIdx(
-      (prev) => (prev - 1 + productImages.length) % productImages.length
-    );
   };
 
   const handleAdd = () => {
@@ -174,7 +326,12 @@ function ProductDetailContent() {
               <>
                 <button
                   type="button"
-                  onClick={handlePrevImage}
+                  onClick={() =>
+                    setActiveImageIdx(
+                      (prev) =>
+                        (prev - 1 + productImages.length) % productImages.length
+                    )
+                  }
                   aria-label="تصویر قبلی"
                   className="absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md hover:bg-white cursor-pointer"
                 >
@@ -182,7 +339,11 @@ function ProductDetailContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleNextImage}
+                  onClick={() =>
+                    setActiveImageIdx(
+                      (prev) => (prev + 1) % productImages.length
+                    )
+                  }
                   aria-label="تصویر بعدی"
                   className="absolute left-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md hover:bg-white cursor-pointer"
                 >
@@ -239,16 +400,11 @@ function ProductDetailContent() {
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-1 text-sm font-bold text-[#5A4A50]">
                 <Star className="h-4 w-4 fill-[#F2B84B] text-[#F2B84B]" />
-                <span>{toPersianDigits(product.rating)}</span>
+                <span>{toPersianDigits(avgRating)}</span>
                 <span className="text-xs font-normal text-[#75646B]">
-                  ({toPersianDigits(product.reviewCount)} نظر خریداران)
+                  ({toPersianDigits(reviews.length)} دیدگاه)
                 </span>
               </div>
-              {product.badge && (
-                <span className="rounded-full bg-[#FBDDE5] px-3 py-0.5 text-xs font-bold text-[#7A3550]">
-                  {product.badge}
-                </span>
-              )}
               {hasDiscount && (
                 <span className="rounded-full bg-[#EF7FA3] px-3 py-0.5 text-xs font-bold text-white">
                   {formatPrice(discountValue)} تخفیف
@@ -277,11 +433,11 @@ function ProductDetailContent() {
               )}
             </div>
 
-            <p className="text-sm leading-7 text-[#5A4A50]">
-              {product.shortDesc}
+            <p className="text-sm leading-7 text-[#5A4A50] whitespace-pre-line">
+              {product.description}
             </p>
 
-            {/* انتخاب مدل / طرح لباس (با کلیک روی هر کدام عکس همان مدل نمایش داده می‌شود) */}
+            {/* انتخاب مدل / طرح */}
             <div className="pt-2">
               <span className="block text-xs font-bold text-[#7A3550] mb-2">
                 انتخاب مدل / طرح لباس:
@@ -364,22 +520,6 @@ function ProductDetailContent() {
                 </p>
               )}
             </div>
-
-            <div className="rounded-2xl bg-[#FFF1F3] p-4 text-xs space-y-1.5 border border-[#FBDDE5]">
-              <p>
-                <strong className="text-[#7A3550]">جنس پارچه:</strong>{" "}
-                {product.material}
-              </p>
-              <p>
-                <strong className="text-[#7A3550]">نحوه شستشو:</strong>{" "}
-                {product.washCare}
-              </p>
-              <p>
-                <strong className="text-[#7A3550]">ضمانت:</strong>{" "}
-                {toPersianDigits(STORE_CONFIG.returnWindowHours)} ساعت ضمانت
-                تعویض سایز پس از تحویل
-              </p>
-            </div>
           </div>
 
           <div className="space-y-3 pt-2">
@@ -418,15 +558,17 @@ function ProductDetailContent() {
               <span>|</span>
               <span className="inline-flex items-center gap-1">
                 <RefreshCw className="h-4 w-4 text-[#EF7FA3]" />
-                ۴۸ ساعت ضمانت تعویض
+                {toPersianDigits(STORE_CONFIG.returnWindowHours)} ساعت ضمانت
+                تعویض
               </span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="mt-8 rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-        <div className="flex gap-4 border-b border-[#FBDDE5] pb-3 text-sm font-bold">
+      {/* تب‌های توضیحات، نظرات و پرسش‌وپاسخ */}
+      <div className="mt-8 rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5]">
+        <div className="flex flex-wrap gap-5 border-b border-[#FBDDE5] pb-3 text-sm font-bold">
           <button
             type="button"
             onClick={() => setActiveTab("desc")}
@@ -438,52 +580,328 @@ function ProductDetailContent() {
           >
             توضیحات محصول
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("size")}
-            className={`pb-2 cursor-pointer ${
-              activeTab === "size"
-                ? "border-b-2 border-[#EF7FA3] text-[#7A3550]"
-                : "text-[#75646B]"
-            }`}
-          >
-            راهنمای سایز و ابعاد
-          </button>
+
           <button
             type="button"
             onClick={() => setActiveTab("reviews")}
-            className={`pb-2 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 pb-2 cursor-pointer ${
               activeTab === "reviews"
                 ? "border-b-2 border-[#EF7FA3] text-[#7A3550]"
                 : "text-[#75646B]"
             }`}
           >
-            نظرات خریداران ({toPersianDigits(product.reviewCount)})
+            <MessageSquare className="h-4 w-4" />
+            <span>نظرات کاربران ({toPersianDigits(reviews.length)})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("qa")}
+            className={`inline-flex items-center gap-1.5 pb-2 cursor-pointer ${
+              activeTab === "qa"
+                ? "border-b-2 border-[#EF7FA3] text-[#7A3550]"
+                : "text-[#75646B]"
+            }`}
+          >
+            <HelpCircle className="h-4 w-4" />
+            <span>پرسش و پاسخ ({toPersianDigits(questions.length)})</span>
           </button>
         </div>
 
-        <div className="pt-5 text-sm leading-7 text-[#5A4A50] whitespace-pre-line">
-          {activeTab === "desc" && <p>{product.description}</p>}
-          {activeTab === "size" && (
-            <p>
-              لباس‌های راحتی نرمی‌شاپ قواره آزاد و راحت دارند. برای انتخاب دقیق‌تر،
-              جدول راهنمای سایز بالای دکمه خرید را بررسی کنید.
+        <div className="pt-6">
+          {/* تب ۱: توضیحات */}
+          {activeTab === "desc" && (
+            <p className="text-sm leading-8 text-[#5A4A50] whitespace-pre-line">
+              {product.description}
             </p>
           )}
+
+          {/* تب ۲: نظرات و امتیازدهی + آپلود عکس */}
           {activeTab === "reviews" && (
-            <div className="space-y-3">
-              <div className="rounded-2xl bg-[#FFF1F3] p-4">
-                <p className="font-bold text-[#7A3550]">سارا احمدی ⭐⭐⭐⭐⭐</p>
-                <p className="mt-1 text-xs">
-                  پارچه‌اش فوق‌العاده لطیف و خنکه و بعد از شستشو اصلاً تغییر رنگ و
-                  آبرفت نداشت.
-                </p>
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              {/* فرم ثبت نظر جدید */}
+              <form
+                onSubmit={handleSubmitReview}
+                className="lg:col-span-5 rounded-2xl bg-[#FFF1F3] p-5 border border-[#FBDDE5] space-y-4 h-fit"
+              >
+                <h3 className="text-base font-bold text-[#7A3550]">
+                  نظر و امتیاز خود را ثبت کنید
+                </h3>
+
+                {/* انتخاب ستاره */}
+                <div>
+                  <span className="block text-xs font-bold text-[#7A3550] mb-1.5">
+                    امتیاز شما به این محصول:
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setRevRating(star)}
+                        className="cursor-pointer transition-transform hover:scale-110"
+                      >
+                        <Star
+                          className={`h-7 w-7 ${
+                            star <= revRating
+                              ? "fill-[#F2B84B] text-[#F2B84B]"
+                              : "text-gray-300"
+                          }`}
+                        />
+                      </button>
+                    ))}
+                    <span className="mr-2 text-xs font-bold text-[#7A3550]">
+                      ({toPersianDigits(revRating)} از ۵)
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <input
+                    type="text"
+                    value={revName}
+                    onChange={(e) => setRevName(e.target.value)}
+                    placeholder="نام شما (فقط همین نام نمایش داده می‌شود)"
+                    className="w-full rounded-xl bg-white px-3.5 py-2.5 text-xs border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <textarea
+                    rows={4}
+                    value={revComment}
+                    onChange={(e) => setRevComment(e.target.value)}
+                    placeholder="تجربه خود از کیفیت، لطافت و سایزبندی محصول را بنویسید..."
+                    className="w-full rounded-xl bg-white px-3.5 py-2.5 text-xs border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
+                  />
+                </div>
+
+                {/* آپلود عکس تن‌خور یا محصول */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1.5 rounded-xl bg-[#FBDDE5] px-3.5 py-2 text-xs font-bold text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white cursor-pointer">
+                    <Camera className="h-4 w-4" />
+                    <span>
+                      {isUploadingRevImg
+                        ? "در حال آپلود..."
+                        : revImageUrl
+                        ? "عکس اضافه شد ✅"
+                        : "آپلود عکس تن‌خور / محصول"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleReviewImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {revImageUrl && (
+                    <div className="relative h-12 w-12 overflow-hidden rounded-lg border border-[#FBDDE5]">
+                      <img
+                        src={revImageUrl}
+                        alt="پیش‌نمایش"
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setRevImageUrl("")}
+                        className="absolute top-0 right-0 bg-rose-500 text-white p-0.5 rounded-bl cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmittingRev}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-xs font-bold text-white hover:bg-[#D9648A] disabled:opacity-50 cursor-pointer"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>
+                    {isSubmittingRev ? "در حال ثبت..." : "ثبت نظر و امتیاز"}
+                  </span>
+                </button>
+              </form>
+
+              {/* لیست نظرات ثبت‌شده */}
+              <div className="lg:col-span-7 space-y-4">
+                {reviews.length === 0 ? (
+                  <div className="rounded-2xl bg-[#FFF1F3]/60 p-8 text-center text-sm text-[#75646B] border border-[#FBDDE5]">
+                    هنوز نظری برای این محصول ثبت نشده است. اولین نفر باشید 💕
+                  </div>
+                ) : (
+                  reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded-2xl bg-white p-5 border border-[#FBDDE5] space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBDDE5] text-xs font-bold text-[#7A3550]">
+                            {rev.authorName.charAt(0)}
+                          </span>
+                          <span className="text-sm font-bold text-[#7A3550]">
+                            {rev.authorName}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <Star
+                              key={s}
+                              className={`h-4 w-4 ${
+                                s <= rev.rating
+                                  ? "fill-[#F2B84B] text-[#F2B84B]"
+                                  : "text-gray-200"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+
+                      <p className="text-xs leading-7 text-[#5A4A50] whitespace-pre-line">
+                        {rev.comment}
+                      </p>
+
+                      {rev.imageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxImg(rev.imageUrl || null)}
+                          className="block h-24 w-24 overflow-hidden rounded-xl border border-[#FBDDE5] cursor-pointer hover:opacity-90"
+                        >
+                          <img
+                            src={rev.imageUrl}
+                            alt="عکس ارسالی خریدار"
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      )}
+
+                      {rev.adminReply && (
+                        <div className="rounded-xl bg-[#FFF1F3] p-3 text-xs border-r-4 border-[#EF7FA3]">
+                          <span className="font-bold text-[#7A3550]">
+                            پاسخ نرمی‌شاپ:
+                          </span>{" "}
+                          <span className="text-[#5A4A50]">{rev.adminReply}</span>
+                        </div>
+                      )}
+
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleHelpfulVote(rev.id)}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#FFF1F3] px-3 py-1 text-[11px] font-semibold text-[#7A3550] hover:bg-[#FBDDE5] cursor-pointer"
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" />
+                          <span>
+                            مفید بود ({toPersianDigits(rev.helpfulCount)})
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* تب ۳: پرسش و پاسخ */}
+          {activeTab === "qa" && (
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <form
+                onSubmit={handleSubmitQuestion}
+                className="lg:col-span-5 rounded-2xl bg-[#FFF1F3] p-5 border border-[#FBDDE5] space-y-4 h-fit"
+              >
+                <h3 className="text-base font-bold text-[#7A3550]">
+                  پرسش جدید درباره این محصول
+                </h3>
+                <input
+                  type="text"
+                  value={qName}
+                  onChange={(e) => setQName(e.target.value)}
+                  placeholder="نام شما"
+                  className="w-full rounded-xl bg-white px-3.5 py-2.5 text-xs border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
+                />
+                <textarea
+                  rows={4}
+                  value={qText}
+                  onChange={(e) => setQText(e.target.value)}
+                  placeholder="سوال خود درباره سایز، رنگ یا ارسال را بپرسید..."
+                  className="w-full rounded-xl bg-white px-3.5 py-2.5 text-xs border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={isSubmittingQ}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-xs font-bold text-white hover:bg-[#D9648A] disabled:opacity-50 cursor-pointer"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>
+                    {isSubmittingQ ? "در حال ثبت..." : "ثبت پرسش"}
+                  </span>
+                </button>
+              </form>
+
+              <div className="lg:col-span-7 space-y-4">
+                {questions.length === 0 ? (
+                  <div className="rounded-2xl bg-[#FFF1F3]/60 p-8 text-center text-sm text-[#75646B] border border-[#FBDDE5]">
+                    هنوز پرسشی درباره این محصول ثبت نشده است.
+                  </div>
+                ) : (
+                  questions.map((q) => (
+                    <div
+                      key={q.id}
+                      className="rounded-2xl bg-white p-5 border border-[#FBDDE5] space-y-3"
+                    >
+                      <div className="flex items-center gap-2">
+                        <HelpCircle className="h-4 w-4 text-[#EF7FA3]" />
+                        <span className="text-xs font-bold text-[#7A3550]">
+                          {q.authorName} پرسیده:
+                        </span>
+                      </div>
+                      <p className="text-sm font-semibold text-[#5A4A50]">
+                        {q.question}
+                      </p>
+
+                      {q.answer ? (
+                        <div className="rounded-xl bg-[#E3F4E8]/60 p-3.5 text-xs border-r-4 border-[#2E8B57]">
+                          <strong className="text-[#2E8B57]">
+                            پاسخ نرمی‌شاپ:
+                          </strong>{" "}
+                          <span className="text-[#5A4A50] leading-6">
+                            {q.answer}
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-[#75646B]">
+                          در انتظار پاسخ مدیر فروشگاه...
+                        </p>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
         </div>
       </div>
 
+      {/* بزرگ‌نمایی عکس ارسالی مشتری */}
+      {lightboxImg && (
+        <div
+          onClick={() => setLightboxImg(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 cursor-pointer"
+        >
+          <img
+            src={lightboxImg}
+            alt="بزرگ‌نمایی عکس مشتری"
+            className="max-h-[85vh] max-w-[90vw] rounded-2xl shadow-2xl"
+          />
+        </div>
+      )}
+
+      {/* مودال راهنمای سایز */}
       {isSizeModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div

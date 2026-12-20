@@ -41,6 +41,8 @@ model Product {
   images      ProductImage[]
   variants    ProductVariant[]
   createdAt   DateTime         @default(now())
+  reviews     ProductReview[]
+  questions   ProductQuestion[]
 }
 
 model ProductImage {
@@ -91,4 +93,29 @@ model OrderItem {
   order     Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   variantId String
   variant   ProductVariant @relation(fields: [variantId], references: [id])
+}
+
+model ProductReview {
+  id           String   @id @default(cuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  authorName   String
+  rating       Int      @default(5) // 1 تا 5
+  comment      String
+  imageUrl     String?  // عکس تن‌خور یا محصول دریافتی مشتری
+  isApproved   Boolean  @default(true) // مدیر می‌تواند مخفی یا تایید کند
+  helpfulCount Int      @default(0)
+  adminReply   String?
+  createdAt    DateTime @default(now())
+}
+
+model ProductQuestion {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  authorName String
+  question   String
+  answer     String?
+  isApproved Boolean  @default(true)
+  createdAt  DateTime @default(now())
 }

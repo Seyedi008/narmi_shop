@@ -6,6 +6,28 @@ interface ModelInput {
   image: string;
 }
 
+function calculatePrices(
+  price: number,
+  discountType: string,
+  discountValue: number
+) {
+  const basePrice = Math.max(0, Number(price) || 0);
+  const val = Math.max(0, Number(discountValue) || 0);
+
+  let discount = 0;
+  if (discountType === "percent") {
+    const safePct = Math.min(100, val);
+    discount = Math.round((basePrice * safePct) / 100);
+  } else {
+    discount = val;
+  }
+
+  const finalPrice = Math.max(0, basePrice - discount);
+  const originalPrice = discount > 0 ? basePrice : null;
+
+  return { finalPrice, originalPrice };
+}
+
 export async function GET() {
   try {
     const products = await prisma.product.findMany({
@@ -47,12 +69,9 @@ export async function POST(req: Request) {
       title,
       categorySlug,
       price,
-      discountAmount,
-      shortDesc,
+      discountType,
+      discountValue,
       description,
-      material,
-      washCare,
-      badge,
       models,
       sizes,
       inStock,
@@ -69,11 +88,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const basePrice = Number(price) || 0;
-    const discount = Math.max(0, Number(discountAmount) || 0);
-    const finalPrice = Math.max(0, basePrice - discount);
-    const originalPrice = discount > 0 ? basePrice : null;
-
+    const { finalPrice, originalPrice } = calculatePrices(
+      price,
+      discountType,
+      discountValue
+    );
     const finalStock = inStock ? Math.max(1, Number(stock) || 1) : 0;
 
     const selectedSizes: string[] =
@@ -85,18 +104,12 @@ export async function POST(req: Request) {
             name: m.name?.trim() || `مدل ${idx + 1}`,
             image: m.image || category.image || "/images/logo.png",
           }))
-        : [
-            {
-              name: "مدل اصلی",
-              image: category.image || "/images/logo.png",
-            },
-          ];
+        : [{ name: "مدل اصلی", image: category.image || "/images/logo.png" }];
 
-    // ساخت ترکیبات مدل × سایز
     const variantsToCreate = validModels.flatMap((m, mIdx) =>
       selectedSizes.map((sz) => ({
         colorName: m.name,
-        colorHex: String(mIdx), // نگهداری اندیس تصویر متناظر با هر مدل
+        colorHex: String(mIdx),
         size: sz,
         price: finalPrice,
         originalPrice,
@@ -104,20 +117,19 @@ export async function POST(req: Request) {
       }))
     );
 
+    const cleanDesc =
+      description?.trim() || "تولید شده از الیاف لطیف و باکیفیت در نرمی‌شاپ.";
+
     const slug = `narmi-${Date.now()}`;
     const created = await prisma.product.create({
       data: {
         title: title.trim(),
         slug,
-        shortDesc:
-          shortDesc?.trim() ||
-          "تولید شده از الیاف لطیف و باکیفیت مناسب استفاده روزمره و خواب در منزل.",
-        description:
-          description?.trim() ||
-          "طراحی راحت، آزاد و ضدحساسیت مخصوص نرمی‌شاپ با دوخت بادوام.",
-        material: material || "۱۰۰٪ نخ پنبه لطیف",
-        washCare: washCare || "شستشو با آب ۳۰ درجه، بدون سفیدکننده",
-        badge: badge || null,
+        shortDesc: cleanDesc,
+        description: cleanDesc,
+        material: "",
+        washCare: "",
+        badge: null,
         categoryId: category.id,
         images: {
           create: validModels.map((m, idx) => ({
@@ -129,11 +141,7 @@ export async function POST(req: Request) {
           create: variantsToCreate,
         },
       },
-      include: {
-        category: true,
-        images: true,
-        variants: true,
-      },
+      include: { category: true, images: true, variants: true },
     });
 
     return NextResponse.json(created, { status: 201 });
@@ -150,12 +158,9 @@ export async function PUT(req: Request) {
       title,
       categorySlug,
       price,
-      discountAmount,
-      shortDesc,
+      discountType,
+      discountValue,
       description,
-      material,
-      washCare,
-      badge,
       models,
       sizes,
       inStock,
@@ -179,10 +184,11 @@ export async function PUT(req: Request) {
       );
     }
 
-    const basePrice = Number(price) || 0;
-    const discount = Math.max(0, Number(discountAmount) || 0);
-    const finalPrice = Math.max(0, basePrice - discount);
-    const originalPrice = discount > 0 ? basePrice : null;
+    const { finalPrice, originalPrice } = calculatePrices(
+      price,
+      discountType,
+      discountValue
+    );
     const finalStock = inStock ? Math.max(1, Number(stock) || 1) : 0;
 
     const selectedSizes: string[] =
@@ -194,12 +200,7 @@ export async function PUT(req: Request) {
             name: m.name?.trim() || `مدل ${idx + 1}`,
             image: m.image || category.image || "/images/logo.png",
           }))
-        : [
-            {
-              name: "مدل اصلی",
-              image: category.image || "/images/logo.png",
-            },
-          ];
+        : [{ name: "مدل اصلی", image: category.image || "/images/logo.png" }];
 
     await prisma.productImage.deleteMany({ where: { productId: id } });
 
@@ -226,16 +227,16 @@ export async function PUT(req: Request) {
       }))
     );
 
+    const cleanDesc =
+      description?.trim() || "تولید شده از الیاف لطیف و باکیفیت در نرمی‌شاپ.";
+
     const updated = await prisma.product.update({
       where: { id },
       data: {
         title: title.trim(),
         categoryId: category.id,
-        shortDesc: shortDesc?.trim() || "",
-        description: description?.trim() || "",
-        material: material || "۱۰۰٪ نخ پنبه لطیف",
-        washCare: washCare || "شستشو با آب ۳۰ درجه",
-        badge: badge || null,
+        shortDesc: cleanDesc,
+        description: cleanDesc,
         images: {
           create: validModels.map((m, idx) => ({
             url: m.image,
@@ -246,11 +247,7 @@ export async function PUT(req: Request) {
           create: variantsToCreate,
         },
       },
-      include: {
-        category: true,
-        images: true,
-        variants: true,
-      },
+      include: { category: true, images: true, variants: true },
     });
 
     return NextResponse.json(updated);
