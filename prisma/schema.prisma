@@ -9,11 +9,15 @@ datasource db {
 }
 
 model StoreSettings {
-  id                    Int @id @default(1)
-  freeShippingThreshold Int @default(900000)
-  shippingCost          Int @default(45000)
-  firstOrderDiscountPct Int @default(10)
-  returnWindowHours     Int @default(48)
+  id                    Int    @id @default(1)
+  freeShippingThreshold Int    @default(900000)
+  shippingCost          Int    @default(45000)
+  firstOrderDiscountPct Int    @default(10)
+  returnWindowHours     Int    @default(48)
+  heroBadge             String @default("کلکسیون جدید نرمی‌شاپ")
+  heroTitle             String @default("نرمی و راحتی واقعی در خانه")
+  heroSubtitle          String @default("لباس‌های راحتی و خواب دخترانه و زنانه با پارچه‌های پنبه‌ای لطیف، طراحی آزاد و رنگ‌های آرامش‌بخش برای روزهای زیبای شما در خانه.")
+  heroImage             String @default("/images/hero.jpg")
 }
 
 model Category {
@@ -26,23 +30,24 @@ model Category {
 }
 
 model Product {
-  id          String           @id @default(cuid())
-  title       String
-  slug        String           @unique
-  shortDesc   String
-  description String
-  material    String
-  washCare    String
-  badge       String?
-  rating      Float            @default(5.0)
-  reviewCount Int              @default(0)
-  categoryId  String
-  category    Category         @relation(fields: [categoryId], references: [id])
-  images      ProductImage[]
-  variants    ProductVariant[]
-  createdAt   DateTime         @default(now())
-  reviews     ProductReview[]
-  questions   ProductQuestion[]
+  id           String            @id @default(cuid())
+  title        String
+  slug         String            @unique
+  shortDesc    String
+  description  String
+  material     String
+  washCare     String
+  badge        String?
+  rating       Float             @default(5.0)
+  reviewCount  Int               @default(0)
+  categoryId   String
+  category     Category          @relation(fields: [categoryId], references: [id])
+  images       ProductImage[]
+  variants     ProductVariant[]
+  createdAt    DateTime          @default(now())
+  reviews      ProductReview[]
+  questions    ProductQuestion[]
+  wishlistedBy WishlistItem[]
 }
 
 model ProductImage {
@@ -54,35 +59,40 @@ model ProductImage {
 }
 
 model ProductVariant {
-  id            String      @id @default(cuid())
+  id            String       @id @default(cuid())
   colorName     String
   colorHex      String
   size          String
   price         Int
   originalPrice Int?
-  stock         Int         @default(0)
+  stock         Int          @default(0)
   productId     String
-  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product       Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderItems    OrderItem[]
+  cartItems     CartItemDb[]
 }
 
 model Order {
-  id            String      @id @default(cuid())
-  orderNumber   String      @unique
-  customerName  String
-  phone         String
-  province      String
-  city          String
-  address       String
-  postalCode    String?
-  subtotal      Int
-  shippingCost  Int
-  discount      Int         @default(0)
-  total         Int
-  status        String      @default("preparing") // registered, preparing, shipped, delivered, cancelled
-  trackingCode  String?
-  items         OrderItem[]
-  createdAt     DateTime    @default(now())
+  id             String      @id @default(cuid())
+  orderNumber    String      @unique
+  userId         String?
+  user           User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName   String
+  phone          String
+  province       String
+  city           String
+  address        String
+  postalCode     String?
+  subtotal       Int
+  shippingCost   Int
+  discount       Int         @default(0)
+  discountCode   String?
+  shippingMethod String      @default("post")
+  total          Int
+  status         String      @default("registered") // registered, preparing, shipped, delivered, cancelled, returned
+  trackingCode   String?
+  items          OrderItem[]
+  createdAt      DateTime    @default(now())
 }
 
 model OrderItem {
@@ -96,17 +106,19 @@ model OrderItem {
 }
 
 model ProductReview {
-  id           String   @id @default(cuid())
-  productId    String
-  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  authorName   String
-  rating       Int      @default(5) // 1 تا 5
-  comment      String
-  imageUrl     String?  // عکس تن‌خور یا محصول دریافتی مشتری
-  isApproved   Boolean  @default(true) // مدیر می‌تواند مخفی یا تایید کند
-  helpfulCount Int      @default(0)
-  adminReply   String?
-  createdAt    DateTime @default(now())
+  id              String   @id @default(cuid())
+  productId       String
+  product         Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId          String?
+  authorName      String
+  rating          Int      @default(5) // 1 تا 5
+  comment         String
+  imageUrl        String?  // عکس تن‌خور یا محصول دریافتی مشتری
+  isApproved      Boolean  @default(false) // تایید مدیر پیش از نمایش در سایت
+  isVerifiedBuyer Boolean  @default(false) // نشان خریدار واقعی محصول
+  helpfulCount    Int      @default(0)
+  adminReply      String?
+  createdAt       DateTime @default(now())
 }
 
 model ProductQuestion {
@@ -121,13 +133,16 @@ model ProductQuestion {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  fullName  String
-  username  String   @unique
-  phone     String   @unique
-  password  String   // رمز عبور هش‌شده (salt:hash)
-  createdAt DateTime @default(now())
-  addresses Address[]
+  id            String         @id @default(cuid())
+  fullName      String
+  username      String         @unique
+  phone         String         @unique
+  password      String         // رمز عبور هش‌شده (salt:hash)
+  createdAt     DateTime       @default(now())
+  addresses     Address[]
+  orders        Order[]
+  cartItems     CartItemDb[]
+  wishlistItems WishlistItem[]
 }
 
 model Address {
@@ -143,6 +158,20 @@ model Address {
   fullAddress  String
   isDefault    Boolean  @default(false)
   createdAt    DateTime @default(now())
+}
+
+model DiscountCode {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  type           String    @default("percent") // "percent" | "amount"
+  value          Int
+  minOrderAmount Int       @default(0)
+  maxUses        Int?
+  usedCount      Int       @default(0)
+  firstOrderOnly Boolean   @default(false)
+  isActive       Boolean   @default(true)
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
 }
 
 model SupportTicket {
@@ -161,4 +190,27 @@ model Faq {
   answer    String
   order     Int      @default(0)
   createdAt DateTime @default(now())
+}
+
+model CartItemDb {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  quantity  Int            @default(1)
+  createdAt DateTime       @default(now())
+
+  @@unique([userId, variantId])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
 }

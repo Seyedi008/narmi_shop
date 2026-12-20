@@ -10,6 +10,8 @@ import {
   Phone,
   Send,
   ShieldCheck,
+  RefreshCw,
+  Lock,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
@@ -51,7 +53,7 @@ const DEFAULT_FAQS: FaqItem[] = [
 ];
 
 export default function AboutPage() {
-  const { showToast } = useCart();
+  const { showToast, storeSettings } = useCart();
 
   const [faqs, setFaqs] = useState<FaqItem[]>(DEFAULT_FAQS);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -123,6 +125,83 @@ export default function AboutPage() {
             به سراسر کشور، تجربه‌ای آرام و مطمئن از خرید آنلاین لباس راحتی را
             فراهم می‌کند.
           </p>
+        </section>
+
+        <section
+          id="refund-policy"
+          className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-4"
+        >
+          <h2 className="text-lg font-bold text-[#7A3550] flex items-center gap-2">
+            <RefreshCw className="h-5 w-5 text-[#EF7FA3]" />
+            <span>شرایط تعویض، مرجوعی و بازگشت وجه</span>
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-7 text-[#5A4A50]">
+            <div className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5] space-y-1.5">
+              <p className="font-bold text-[#7A3550]">
+                ۱. مهلت و شرایط پذیرش کالا
+              </p>
+              <p>
+                تا{" "}
+                <strong>
+                  {toPersianDigits(storeSettings.returnWindowHours)} ساعت
+                </strong>{" "}
+                پس از تحویل مرسوله، امکان ثبت درخواست تعویض سایز یا مرجوعی وجود
+                دارد؛ مشروط بر اینکه کالا استفاده نشده، شسته نشده، بدون عطر یا
+                لکه و همراه با اتیکت و بسته‌بندی اولیه باشد.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FFF1F3] p-4 border border-[#FBDDE5] space-y-1.5">
+              <p className="font-bold text-[#7A3550]">
+                ۲. هزینه ارسال در مرجوعی و تعویض
+              </p>
+              <p>
+                در صورتی که کالا دارای ایراد دوخت، پارگی یا مغایرت رنگ/سایز با
+                سفارش ثبت‌شده باشد، تمام هزینه ارسال رفت و برگشت بر عهده
+                نرمی‌شاپ است. در تعویض سایز یا انصراف سلیقه‌ای، هزینه پست بر عهده
+                خریدار خواهد بود.
+              </p>
+            </div>
+            <div className="md:col-span-2 rounded-2xl bg-[#E3F4E8]/70 p-4 border border-[#2E8B57]/20 space-y-1.5">
+              <p className="font-bold text-[#2E8B57]">
+                ۳. زمان‌بندی و نحوه بازگشت وجه
+              </p>
+              <p>
+                بلافاصله پس از دریافت مرسوله مرجوعی و تایید سلامت فیزیکی کالا
+                توسط واحد کنترل کیفیت، کل مبلغ پرداختی (یا مابه‌التفاوت تعویض)
+                ظرف <strong>۲۴ تا ۷۲ ساعت کاری</strong> به شماره کارت یا شبا
+                اعلام‌شده توسط خریدار (به نام صاحب سفارش) واریز می‌گردد.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="privacy"
+          className="rounded-[24px] bg-[#FFF9F9] p-6 sm:p-8 shadow-narmi border border-[#FBDDE5] space-y-3"
+        >
+          <h2 className="text-lg font-bold text-[#7A3550] flex items-center gap-2">
+            <Lock className="h-5 w-5 text-[#EF7FA3]" />
+            <span>حریم خصوصی کاربران</span>
+          </h2>
+          <ul className="space-y-2 text-xs leading-7 text-[#5A4A50] list-disc pr-5">
+            <li>
+              اطلاعات هویتی و ارتباطی شما (نام، شماره موبایل، نشانی پستی و کد
+              پستی) صرفاً برای پردازش سفارش، ارسال مرسوله و پشتیبانی استفاده
+              می‌شود.
+            </li>
+            <li>
+              نرمی‌شاپ متعهد است اطلاعات شخصی مشتریان را در اختیار هیچ فرد یا
+              نهاد ثالثی (جز شرکت‌های پستی برای تحویل سفارش) قرار ندهد.
+            </li>
+            <li>
+              رمزهای عبور کاربران به‌صورت یک‌طرفه و رمزنگاری‌شده در پایگاه داده
+              ذخیره می‌شوند و حتی مدیران سایت امکان مشاهده آن را ندارند.
+            </li>
+            <li>
+              کاربر در هر زمان می‌تواند از طریق پنل کاربری خود نسبت به ویرایش
+              مشخصات حساب یا حذف آدرس‌های ثبت‌شده اقدام کند.
+            </li>
+          </ul>
         </section>
 
         <section

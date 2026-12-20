@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPin, Plus, CheckCircle2, ShoppingBag, Lock, Tag, X } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
+import { IRAN_PROVINCES, IRAN_PROVINCES_AND_CITIES } from "@/data/iranCities";
 import { useCart } from "@/context/CartContext";
 import {
   formatPrice,
@@ -62,6 +63,9 @@ export default function CheckoutPage() {
   const [addrCity, setAddrCity] = useState("تهران");
   const [addrPostal, setAddrPostal] = useState("");
   const [addrFull, setAddrFull] = useState("");
+  const [shippingMethod, setShippingMethod] = useState<
+    "post" | "tipax" | "courier"
+  >("post");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderDone, setOrderDone] = useState<string | null>(null);
@@ -92,10 +96,20 @@ export default function CheckoutPage() {
       .finally(() => setCheckingAuth(false));
   }, []);
 
+  const selectedAddr = addresses.find((a) => a.id === selectedAddressId);
+  const isTehranSelected = selectedAddr?.province === "تهران";
+  const effectiveShippingMethod =
+    shippingMethod === "courier" && !isTehranSelected ? "post" : shippingMethod;
+
   const shippingCost =
-    subtotal >= storeSettings.freeShippingThreshold
+    effectiveShippingMethod === "courier"
+      ? Math.round(storeSettings.shippingCost * 1.8)
+      : subtotal >= storeSettings.freeShippingThreshold
       ? 0
+      : effectiveShippingMethod === "tipax"
+      ? Math.round(storeSettings.shippingCost * 1.5)
       : storeSettings.shippingCost;
+
   const total = Math.max(0, subtotal - discountAmount + shippingCost);
 
   const handleAddAddress = async (e: React.FormEvent) => {
@@ -181,6 +195,7 @@ export default function CheckoutPage() {
             unitPrice: it.price,
           })),
           discountCode,
+          shippingMethod: effectiveShippingMethod,
         }),
       });
       const data = await res.json();
@@ -252,10 +267,10 @@ export default function CheckoutPage() {
             </p>
             <div className="flex justify-center gap-3 pt-2">
               <Link
-                href="/account"
+                href="/account?section=orders"
                 className="rounded-xl bg-[#EF7FA3] px-5 py-2.5 text-xs font-bold text-white"
               >
-                پیگیری در حساب کاربری
+                مشاهده سفارش
               </Link>
               <Link
                 href="/"
@@ -385,20 +400,35 @@ export default function CheckoutPage() {
                         placeholder="کد پستی ۱۰ رقمی (الزامی) *"
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5] text-left"
                       />
-                      <input
-                        type="text"
+                      <select
                         value={addrProvince}
-                        onChange={(e) => setAddrProvince(e.target.value)}
-                        placeholder="استان *"
+                        onChange={(e) => {
+                          const prov = e.target.value;
+                          setAddrProvince(prov);
+                          const cities = IRAN_PROVINCES_AND_CITIES[prov] || [];
+                          setAddrCity(cities[0] || "");
+                        }}
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
-                      />
-                      <input
-                        type="text"
+                      >
+                        {IRAN_PROVINCES.map((prov) => (
+                          <option key={prov} value={prov}>
+                            استان {prov}
+                          </option>
+                        ))}
+                      </select>
+                      <select
                         value={addrCity}
                         onChange={(e) => setAddrCity(e.target.value)}
-                        placeholder="شهر *"
                         className="rounded-xl bg-white px-3 py-2 text-xs border border-[#FBDDE5]"
-                      />
+                      >
+                        {(IRAN_PROVINCES_AND_CITIES[addrProvince] || []).map(
+                          (city) => (
+                            <option key={city} value={city}>
+                              {city}
+                            </option>
+                          )
+                        )}
+                      </select>
                     </div>
                     <textarea
                       rows={2}
@@ -441,10 +471,72 @@ export default function CheckoutPage() {
                   ))}
                 </div>
 
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-bold text-[#7A3550]">
+                    انتخاب روش ارسال:
+                  </p>
+                  <div className="space-y-1.5 text-xs">
+                    <label className="flex items-center justify-between rounded-xl bg-[#FFF1F3] px-3 py-2.5 border border-[#FBDDE5] cursor-pointer">
+                      <span className="flex items-center gap-2 font-semibold text-[#5A4A50]">
+                        <input
+                          type="radio"
+                          checked={effectiveShippingMethod === "post"}
+                          onChange={() => setShippingMethod("post")}
+                          className="accent-[#EF7FA3]"
+                        />
+                        پست پیشتاز (۲ تا ۵ روز کاری)
+                      </span>
+                      <span className="font-bold text-[#7A3550]">
+                        {subtotal >= storeSettings.freeShippingThreshold
+                          ? "رایگان 🎉"
+                          : formatPrice(storeSettings.shippingCost)}
+                      </span>
+                    </label>
+
+                    <label className="flex items-center justify-between rounded-xl bg-[#FFF1F3] px-3 py-2.5 border border-[#FBDDE5] cursor-pointer">
+                      <span className="flex items-center gap-2 font-semibold text-[#5A4A50]">
+                        <input
+                          type="radio"
+                          checked={effectiveShippingMethod === "tipax"}
+                          onChange={() => setShippingMethod("tipax")}
+                          className="accent-[#EF7FA3]"
+                        />
+                        تیپاکس (ارسال سریع‌تر)
+                      </span>
+                      <span className="font-bold text-[#7A3550]">
+                        {subtotal >= storeSettings.freeShippingThreshold
+                          ? "رایگان 🎉"
+                          : formatPrice(
+                              Math.round(storeSettings.shippingCost * 1.5)
+                            )}
+                      </span>
+                    </label>
+
+                    {isTehranSelected && (
+                      <label className="flex items-center justify-between rounded-xl bg-[#FFF1F3] px-3 py-2.5 border border-[#FBDDE5] cursor-pointer">
+                        <span className="flex items-center gap-2 font-semibold text-[#5A4A50]">
+                          <input
+                            type="radio"
+                            checked={effectiveShippingMethod === "courier"}
+                            onChange={() => setShippingMethod("courier")}
+                            className="accent-[#EF7FA3]"
+                          />
+                          پیک موتوری ویژه استان تهران
+                        </span>
+                        <span className="font-bold text-[#7A3550]">
+                          {formatPrice(
+                            Math.round(storeSettings.shippingCost * 1.8)
+                          )}
+                        </span>
+                      </label>
+                    )}
+                  </div>
+                </div>
+
                 <form
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
-                    applyDiscountCode(discountInput);
+                    await applyDiscountCode(discountInput);
                   }}
                   className="flex gap-2"
                 >

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { STORE_CONFIG } from "@/data/mockData";
 import { getAuthenticatedUser, isAdminAuthenticated } from "@/lib/session";
+import { validateAndCalculateCoupon } from "@/lib/coupons";
 import {
   isValidIranPhone,
   isValidPostalCode,
@@ -16,6 +17,24 @@ const ALLOWED_ORDER_STATUSES = [
   "cancelled",
   "returned",
 ] as const;
+
+function calculateShippingCost(
+  subtotal: number,
+  freeThreshold: number,
+  flatShipping: number,
+  shippingMethod: string
+): number {
+  if (shippingMethod === "courier") {
+    return Math.round(flatShipping * 1.8);
+  }
+  if (subtotal >= freeThreshold) {
+    return 0;
+  }
+  if (shippingMethod === "tipax") {
+    return Math.round(flatShipping * 1.5);
+  }
+  return flatShipping;
+}
 
 export async function GET(req: Request) {
   try {
@@ -66,7 +85,9 @@ export async function GET(req: Request) {
     );
 
     const orders = await prisma.order.findMany({
-      where: { phone: { in: userPhones } },
+      where: {
+        OR: [{ userId: user.id }, { phone: { in: userPhones } }],
+      },
       include: orderInclude,
       orderBy: { createdAt: "desc" },
     });
@@ -98,6 +119,7 @@ export async function POST(req: Request) {
       postalCode,
       items,
       discountCode,
+      shippingMethod,
     } = body;
 
     if (
@@ -137,19 +159,24 @@ export async function POST(req: Request) {
       );
     }
 
-    const normalizedItems = items.map((it: { variantId?: string; quantity?: number }) => ({
-      variantId: String(it.variantId || ""),
-      quantity: Math.floor(Number(it.quantity) || 0),
-    }));
+    const normalizedItems = items.map(
+      (it: { variantId?: string; quantity?: number }) => ({
+        variantId: String(it.variantId || ""),
+        quantity: Math.floor(Number(it.quantity) || 0),
+      })
+    );
 
-    if (
-      normalizedItems.some((it) => !it.variantId || it.quantity <= 0)
-    ) {
+    if (normalizedItems.some((it) => !it.variantId || it.quantity <= 0)) {
       return NextResponse.json(
         { error: "اطلاعات اقلام سفارش نامعتبر است" },
         { status: 400 }
       );
     }
+
+    const safeShippingMethod =
+      shippingMethod === "tipax" || shippingMethod === "courier"
+        ? shippingMethod
+        : "post";
 
     const orderNumber = `NR-${Math.floor(100000 + Math.random() * 900000)}`;
 
@@ -203,26 +230,48 @@ export async function POST(req: Request) {
         settings?.freeShippingThreshold ?? STORE_CONFIG.freeShippingThreshold;
       const flatShipping =
         settings?.shippingCost ?? STORE_CONFIG.shippingCost;
-      const discountPct =
-        settings?.firstOrderDiscountPct ?? STORE_CONFIG.firstOrderDiscountPct;
 
-      const cleanCode = String(discountCode || "").trim().toUpperCase();
-      const computedDiscount =
-        cleanCode === "NARMI10"
-          ? Math.round((computedSubtotal * discountPct) / 100)
-          : 0;
+      let computedDiscount = 0;
+      let appliedCode: string | null = null;
+      const rawCode = String(discountCode || "").trim();
 
-      const computedShipping =
-        computedSubtotal >= freeThreshold ? 0 : flatShipping;
+      if (rawCode) {
+        const couponResult = await validateAndCalculateCoupon(
+          tx,
+          rawCode,
+          computedSubtotal,
+          user
+        );
+        if (!couponResult.valid) {
+          throw new Error(couponResult.message);
+        }
+        computedDiscount = couponResult.discountAmount;
+        appliedCode = couponResult.code;
+
+        if (couponResult.discountId) {
+          await tx.discountCode.update({
+            where: { id: couponResult.discountId },
+            data: { usedCount: { increment: 1 } },
+          });
+        }
+      }
+
+      const computedShipping = calculateShippingCost(
+        computedSubtotal,
+        freeThreshold,
+        flatShipping,
+        safeShippingMethod
+      );
 
       const computedTotal = Math.max(
         0,
         computedSubtotal - computedDiscount + computedShipping
       );
 
-      return tx.order.create({
+      const order = await tx.order.create({
         data: {
           orderNumber,
+          userId: user.id,
           customerName: String(customerName).trim(),
           phone: cleanPhone,
           province: String(province).trim(),
@@ -232,8 +281,10 @@ export async function POST(req: Request) {
           subtotal: computedSubtotal,
           shippingCost: computedShipping,
           discount: computedDiscount,
+          discountCode: appliedCode,
+          shippingMethod: safeShippingMethod,
           total: computedTotal,
-          status: "preparing",
+          status: "registered",
           items: {
             create: orderItemsCreate,
           },
@@ -248,15 +299,23 @@ export async function POST(req: Request) {
           },
         },
       });
+
+      await tx.cartItemDb.deleteMany({ where: { userId: user.id } });
+      return order;
     });
 
     return NextResponse.json(createdOrder, { status: 201 });
   } catch (error: unknown) {
     const message =
       error instanceof Error ? error.message : "خطا در ثبت سفارش";
-    const status = message.includes("موجودی") || message.includes("موجود نیست")
-      ? 400
-      : 500;
+    const status =
+      message.includes("موجودی") ||
+      message.includes("موجود نیست") ||
+      message.includes("کد تخفیف") ||
+      message.includes("خرید اول") ||
+      message.includes("حداقل مبلغ")
+        ? 400
+        : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }
@@ -293,7 +352,11 @@ export async function PATCH(req: Request) {
         include: { items: true },
       });
 
-      if (!existing || !userPhones.has(existing.phone)) {
+      const isOwner =
+        existing &&
+        (existing.userId === user.id || userPhones.has(existing.phone));
+
+      if (!existing || !isOwner) {
         return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 });
       }
       if (!["registered", "preparing"].includes(existing.status)) {

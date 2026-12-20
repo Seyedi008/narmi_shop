@@ -168,7 +168,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/account"
+                  href="/account?section=orders"
                   className="hover:text-[#EF7FA3] transition-colors"
                 >
                   پیگیری سفارش

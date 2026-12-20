@@ -26,7 +26,8 @@ import {
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
-import { ProductItem, PRODUCTS } from "@/data/mockData";
+import { IRAN_PROVINCES, IRAN_PROVINCES_AND_CITIES } from "@/data/iranCities";
+import { ProductItem } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import {
   formatPersianDate,
@@ -106,6 +107,15 @@ function AccountContent() {
   const searchParams = useSearchParams();
   const initialTab =
     searchParams.get("tab") === "register" ? "register" : "login";
+  const sectionParam =
+    searchParams.get("section") || searchParams.get("tab") || "";
+  const initialDashTab =
+    sectionParam === "orders" ||
+    sectionParam === "addresses" ||
+    sectionParam === "wishlist" ||
+    sectionParam === "profile"
+      ? sectionParam
+      : "profile";
 
   const { showToast, wishlist, toggleWishlist, addToCart } = useCart();
 
@@ -126,7 +136,7 @@ function AccountContent() {
 
   const [dashTab, setDashTab] = useState<
     "profile" | "orders" | "addresses" | "wishlist"
-  >("profile");
+  >(initialDashTab);
 
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -149,10 +159,19 @@ function AccountContent() {
   const [addrFull, setAddrFull] = useState("");
   const [addrDefault, setAddrDefault] = useState(true);
 
-  const [allProducts, setAllProducts] = useState<ProductItem[]>(PRODUCTS);
+  const [allProducts, setAllProducts] = useState<ProductItem[]>([]);
 
   useEffect(() => {
     setAuthTab(searchParams.get("tab") === "register" ? "register" : "login");
+    const sec = searchParams.get("section") || searchParams.get("tab") || "";
+    if (
+      sec === "orders" ||
+      sec === "addresses" ||
+      sec === "wishlist" ||
+      sec === "profile"
+    ) {
+      setDashTab(sec);
+    }
   }, [searchParams]);
 
   useEffect(() => {
@@ -784,20 +803,35 @@ function AccountContent() {
                       placeholder="شماره تماس (09...) *"
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] text-left"
                     />
-                    <input
-                      type="text"
+                    <select
                       value={addrProvince}
-                      onChange={(e) => setAddrProvince(e.target.value)}
-                      placeholder="استان *"
+                      onChange={(e) => {
+                        const prov = e.target.value;
+                        setAddrProvince(prov);
+                        const cities = IRAN_PROVINCES_AND_CITIES[prov] || [];
+                        setAddrCity(cities[0] || "");
+                      }}
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
-                    />
-                    <input
-                      type="text"
+                    >
+                      {IRAN_PROVINCES.map((prov) => (
+                        <option key={prov} value={prov}>
+                          استان {prov}
+                        </option>
+                      ))}
+                    </select>
+                    <select
                       value={addrCity}
                       onChange={(e) => setAddrCity(e.target.value)}
-                      placeholder="شهر *"
                       className="rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
-                    />
+                    >
+                      {(IRAN_PROVINCES_AND_CITIES[addrProvince] || []).map(
+                        (city) => (
+                          <option key={city} value={city}>
+                            {city}
+                          </option>
+                        )
+                      )}
+                    </select>
                     <input
                       type="text"
                       dir="ltr"

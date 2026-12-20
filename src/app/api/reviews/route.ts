@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isAdminAuthenticated } from "@/lib/session";
+import { getAuthenticatedUser, isAdminAuthenticated } from "@/lib/session";
 
 // محاسبه و به‌روزرسانی خودکار میانگین امتیاز و تعداد نظرات تاییدشده محصول
 async function recalculateProductRating(productId: string) {
@@ -49,7 +49,7 @@ export async function GET(req: Request) {
   }
 }
 
-// ثبت نظر جدید توسط کاربر
+// ثبت نظر جدید توسط کاربر (در انتظار تایید مدیر + تشخیص خریدار واقعی)
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -64,18 +64,43 @@ export async function POST(req: Request) {
 
     const safeRating = Math.min(5, Math.max(1, Number(rating) || 5));
 
+    const user = await getAuthenticatedUser();
+    let isVerifiedBuyer = false;
+
+    if (user) {
+      const addresses = await prisma.address.findMany({
+        where: { userId: user.id },
+        select: { phone: true },
+      });
+      const userPhones = Array.from(
+        new Set([user.phone, ...addresses.map((a) => a.phone)])
+      );
+
+      const purchasedCount = await prisma.orderItem.count({
+        where: {
+          variant: { productId },
+          order: {
+            status: { not: "cancelled" },
+            OR: [{ userId: user.id }, { phone: { in: userPhones } }],
+          },
+        },
+      });
+      isVerifiedBuyer = purchasedCount > 0;
+    }
+
     const created = await prisma.productReview.create({
       data: {
         productId,
+        userId: user?.id ?? null,
         authorName: String(authorName).trim(),
         rating: safeRating,
         comment: String(comment).trim(),
         imageUrl: imageUrl || null,
-        isApproved: true,
+        isApproved: false,
+        isVerifiedBuyer,
       },
     });
 
-    await recalculateProductRating(productId);
     return NextResponse.json(created, { status: 201 });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "خطای سرور";
@@ -111,7 +136,9 @@ export async function PATCH(req: Request) {
     const updated = await prisma.productReview.update({
       where: { id },
       data: {
-        ...(authorName !== undefined ? { authorName: String(authorName).trim() } : {}),
+        ...(authorName !== undefined
+          ? { authorName: String(authorName).trim() }
+          : {}),
         ...(rating !== undefined
           ? { rating: Math.min(5, Math.max(1, Number(rating))) }
           : {}),

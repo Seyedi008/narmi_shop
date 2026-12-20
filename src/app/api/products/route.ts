@@ -81,6 +81,7 @@ function buildModelsAndVariants(
     discountType,
     discountValue,
     models,
+    extraImages,
     sizes,
     inStock,
     stock,
@@ -142,6 +143,20 @@ function buildModelsAndVariants(
         ];
       })();
 
+  const extraGalleryUrls: string[] = Array.isArray(extraImages)
+    ? extraImages
+        .map((u) => String(u || "").trim())
+        .filter((u) => u.length > 0)
+    : [];
+
+  const allImages = [
+    ...validModels.map((m, idx) => ({ url: m.image, order: idx })),
+    ...extraGalleryUrls.map((url, idx) => ({
+      url,
+      order: validModels.length + idx,
+    })),
+  ];
+
   const variantsData = validModels.flatMap((m, mIdx) =>
     selectedSizes.map((sz) => ({
       colorName: m.name,
@@ -153,7 +168,7 @@ function buildModelsAndVariants(
     }))
   );
 
-  return { validModels, variantsData };
+  return { allImages, variantsData };
 }
 
 export async function POST(req: Request) {
@@ -163,7 +178,8 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { title, categorySlug, description } = body;
+    const { title, categorySlug, description, material, washCare, badge } =
+      body;
 
     if (!title || !String(title).trim()) {
       return NextResponse.json(
@@ -189,7 +205,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { validModels, variantsData } = buildModelsAndVariants(
+    const { allImages, variantsData } = buildModelsAndVariants(
       body,
       category.image || "/images/logo.png"
     );
@@ -204,15 +220,12 @@ export async function POST(req: Request) {
         slug,
         shortDesc: cleanDesc,
         description: cleanDesc,
-        material: "",
-        washCare: "",
-        badge: null,
+        material: material ? String(material).trim() : "",
+        washCare: washCare ? String(washCare).trim() : "",
+        badge: badge && String(badge).trim() ? String(badge).trim() : null,
         categoryId: category.id,
         images: {
-          create: validModels.map((m, idx) => ({
-            url: m.image,
-            order: idx,
-          })),
+          create: allImages,
         },
         variants: {
           create: variantsData,
@@ -235,7 +248,8 @@ export async function PUT(req: Request) {
     }
 
     const body = await req.json();
-    const { id, title, categorySlug, description } = body;
+    const { id, title, categorySlug, description, material, washCare, badge } =
+      body;
 
     if (!id) {
       return NextResponse.json(
@@ -268,7 +282,7 @@ export async function PUT(req: Request) {
       );
     }
 
-    const { validModels, variantsData } = buildModelsAndVariants(
+    const { allImages, variantsData } = buildModelsAndVariants(
       body,
       category.image || "/images/logo.png"
     );
@@ -327,7 +341,6 @@ export async function PUT(req: Request) {
         if (ev._count.orderItems === 0) {
           await tx.productVariant.delete({ where: { id: ev.id } });
         } else {
-          // واریانت‌های دارای سفارش قبلی حذف نمی‌شوند تا سوابق سفارش مشتری حفظ شود
           await tx.productVariant.update({
             where: { id: ev.id },
             data: { stock: 0, colorHex: "__archived__" },
@@ -342,11 +355,20 @@ export async function PUT(req: Request) {
           categoryId: category.id,
           shortDesc: cleanDesc,
           description: cleanDesc,
+          ...(material !== undefined
+            ? { material: String(material).trim() }
+            : {}),
+          ...(washCare !== undefined
+            ? { washCare: String(washCare).trim() }
+            : {}),
+          ...(badge !== undefined
+            ? {
+                badge:
+                  badge && String(badge).trim() ? String(badge).trim() : null,
+              }
+            : {}),
           images: {
-            create: validModels.map((m, idx) => ({
-              url: m.image,
-              order: idx,
-            })),
+            create: allImages,
           },
         },
         include: {

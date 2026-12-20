@@ -14,9 +14,14 @@ import {
   Sparkles,
 } from "lucide-react";
 import { InstagramIcon } from "@/components/ui/SocialIcons";
-import { CATEGORIES, STORE_CONFIG, CategoryItem } from "@/data/mockData";
+import {
+  CATEGORIES,
+  STORE_CONFIG,
+  CategoryItem,
+  ProductItem,
+} from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
-import { toPersianDigits } from "@/lib/utils";
+import { formatPrice, toPersianDigits } from "@/lib/utils";
 
 interface AuthUser {
   id: string;
@@ -36,7 +41,10 @@ export default function Header() {
   const [isDesktopCatOpen, setIsDesktopCatOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [allProducts, setAllProducts] = useState<ProductItem[]>([]);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/categories")
@@ -65,6 +73,7 @@ export default function Header() {
       if (e.key === "Escape") {
         setIsDrawerOpen(false);
         setIsDesktopCatOpen(false);
+        setIsSearchOpen(false);
       }
     };
     const handleClickOutside = (e: MouseEvent) => {
@@ -73,6 +82,12 @@ export default function Header() {
         !dropdownRef.current.contains(e.target as Node)
       ) {
         setIsDesktopCatOpen(false);
+      }
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(e.target as Node)
+      ) {
+        setIsSearchOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -84,6 +99,28 @@ export default function Header() {
   }, []);
 
   const firstName = user?.fullName?.split(" ")[0] || "";
+
+  const ensureProductsLoaded = () => {
+    if (allProducts.length > 0) return;
+    fetch("/api/products")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data)) setAllProducts(data);
+      })
+      .catch(() => {});
+  };
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const liveResults =
+    trimmedQuery.length >= 2
+      ? allProducts
+          .filter((p) => {
+            const hay =
+              `${p.title} ${p.categoryName} ${p.shortDesc}`.toLowerCase();
+            return hay.includes(trimmedQuery);
+          })
+          .slice(0, 5)
+      : [];
 
   return (
     <>
@@ -211,27 +248,81 @@ export default function Header() {
 
           {/* سمت چپ: جستجو، ورود / ثبت‌نام، علاقه‌مندی و سبد خرید */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <form
-              action="/products"
-              className="hidden xl:flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus-within:border-[#EF7FA3] transition-colors"
-            >
-              <input
-                type="text"
-                name="q"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جستجو در محصولات..."
-                className="w-36 bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
-              />
-              <button
-                type="submit"
-                title="جستجو"
-                aria-label="جستجو"
-                className="text-[#7A3550] hover:text-[#EF7FA3] transition-colors cursor-pointer"
+            <div ref={searchBoxRef} className="relative hidden xl:block">
+              <form
+                action="/products"
+                className="flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus-within:border-[#EF7FA3] transition-colors"
               >
-                <Search className="h-4 w-4" />
-              </button>
-            </form>
+                <input
+                  type="text"
+                  name="q"
+                  value={searchQuery}
+                  onFocus={() => {
+                    ensureProductsLoaded();
+                    setIsSearchOpen(true);
+                  }}
+                  onChange={(e) => {
+                    ensureProductsLoaded();
+                    setSearchQuery(e.target.value);
+                    setIsSearchOpen(true);
+                  }}
+                  placeholder="جستجو در محصولات..."
+                  autoComplete="off"
+                  className="w-40 bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  title="جستجو"
+                  aria-label="جستجو"
+                  className="text-[#7A3550] hover:text-[#EF7FA3] transition-colors cursor-pointer"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              </form>
+
+              {isSearchOpen && trimmedQuery.length >= 2 && (
+                <div className="absolute left-0 top-full mt-2 w-80 rounded-2xl bg-[#FFF9F9] p-2.5 shadow-2xl border border-[#FBDDE5] z-50 space-y-1.5">
+                  {liveResults.length === 0 ? (
+                    <p className="p-3 text-center text-xs text-[#75646B]">
+                      محصولی با این عبارت پیدا نشد 🌸
+                    </p>
+                  ) : (
+                    <>
+                      {liveResults.map((item) => (
+                        <Link
+                          key={item.id}
+                          href={`/product/${item.slug}`}
+                          onClick={() => setIsSearchOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl p-2 hover:bg-[#FFF1F3] transition-colors"
+                        >
+                          <img
+                            src={item.images[0] || "/images/logo.png"}
+                            alt={item.title}
+                            className="h-10 w-9 rounded-lg object-cover bg-[#FBDDE5]/40 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-[#7A3550] truncate">
+                              {item.title}
+                            </p>
+                            <p className="text-[11px] text-[#75646B]">
+                              {item.categoryName} —{" "}
+                              {formatPrice(item.variants[0]?.price || 0)}
+                            </p>
+                          </div>
+                        </Link>
+                      ))}
+                      <Link
+                        href={`/products?q=${encodeURIComponent(searchQuery.trim())}`}
+                        onClick={() => setIsSearchOpen(false)}
+                        className="block rounded-xl bg-[#FBDDE5]/70 py-2 text-center text-xs font-bold text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors"
+                      >
+                        مشاهده همه نتایج
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* دکمه واضح ورود / ثبت‌نام یا نام کاربر */}
             <Link
@@ -245,7 +336,7 @@ export default function Header() {
 
             {/* علاقه‌مندی‌ها */}
             <Link
-              href="/account"
+              href="/account?section=wishlist"
               title="علاقه‌مندی‌ها"
               aria-label="علاقه‌مندی‌ها"
               className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"

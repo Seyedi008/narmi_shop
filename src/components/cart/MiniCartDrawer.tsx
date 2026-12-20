@@ -36,9 +36,9 @@ export default function MiniCartDrawer() {
 
   const total = Math.max(0, subtotal - discountAmount + shippingCost);
 
-  const handleApplyDiscount = (e: React.FormEvent) => {
+  const handleApplyDiscount = async (e: React.FormEvent) => {
     e.preventDefault();
-    applyDiscountCode(discountInput);
+    await applyDiscountCode(discountInput);
   };
 
   return (
