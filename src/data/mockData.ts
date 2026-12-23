@@ -42,9 +42,11 @@ export const STORE_CONFIG = {
   shippingCost: 45000,
   firstOrderDiscountPct: 10,
   returnWindowHours: 48,
-  supportPhone: "۰۲۱-۱۲۳۴۵۶۷۸",
-  whatsappNumber: "989123456789",
-  instagramHandle: "Narmi_Shop",
+  supportPhone: "۰۹۳۶۷۶۶۳۳۱۹",
+  supportPhoneTel: "+989367663319",
+  instagramHandle: "narmishop__",
+  telegramHandle: "Narmishop_ir",
+  baleChannelHandle: "Narmishop_ir",
 };
 
 export const CATEGORIES: CategoryItem[] = [

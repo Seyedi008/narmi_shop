@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { Ruler, MessageCircle, Phone, Send } from "lucide-react";
+import { Ruler, Phone, Send } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { TrustBar, Footer } from "@/components/layout/TrustBarAndFooter";
-import { InstagramIcon } from "@/components/ui/SocialIcons";
+import {
+  InstagramIcon,
+  TelegramIcon,
+  BaleIcon,
+} from "@/components/ui/SocialIcons";
 import { STORE_CONFIG } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import { toPersianDigits } from "@/lib/utils";
@@ -236,31 +240,44 @@ export default function SizeGuideClient() {
               </button>
             </form>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pt-2 text-xs">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-2 text-xs">
               <a
-                href={`https://wa.me/${STORE_CONFIG.whatsappNumber}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex flex-col items-center justify-center rounded-2xl bg-[#E3F4E8] p-3.5 text-center text-[#2E8B57] font-bold"
-              >
-                <MessageCircle className="h-5 w-5 mb-1" />
-                <span>پشتیبانی واتساپ</span>
-              </a>
-              <a
-                href={`tel:${STORE_CONFIG.supportPhone}`}
-                className="flex flex-col items-center justify-center rounded-2xl bg-[#FFF1F3] p-3.5 text-center text-[#7A3550] font-bold border border-[#FBDDE5]"
+                href={`tel:${STORE_CONFIG.supportPhoneTel}`}
+                className="flex flex-col items-center justify-center rounded-2xl bg-[#FFF1F3] p-3.5 text-center text-[#7A3550] font-bold border border-[#FBDDE5] hover:border-[#EF7FA3] transition-colors"
               >
                 <Phone className="h-5 w-5 mb-1 text-[#EF7FA3]" />
+                <span className="text-[11px] text-[#75646B]">تلفن پشتیبانی</span>
                 <span>{STORE_CONFIG.supportPhone}</span>
+              </a>
+              <a
+                href={`https://t.me/${STORE_CONFIG.telegramHandle}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex flex-col items-center justify-center rounded-2xl bg-[#EFF8FE] p-3.5 text-center text-[#229ED9] font-bold border border-[#229ED9]/20 hover:bg-[#229ED9] hover:text-white transition-colors"
+              >
+                <TelegramIcon className="h-5 w-5 mb-1" />
+                <span className="text-[11px] opacity-80">تلگرام</span>
+                <span dir="ltr">@{STORE_CONFIG.telegramHandle}</span>
+              </a>
+              <a
+                href={`https://ble.ir/${STORE_CONFIG.baleChannelHandle}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex flex-col items-center justify-center rounded-2xl bg-[#E8FAF4] p-3.5 text-center text-[#0FA978] font-bold border border-[#0FA978]/20 hover:bg-[#0FA978] hover:text-white transition-colors"
+              >
+                <BaleIcon className="h-5 w-5 mb-1" />
+                <span className="text-[11px] opacity-80">کانال بله</span>
+                <span dir="ltr">@{STORE_CONFIG.baleChannelHandle}</span>
               </a>
               <a
                 href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex flex-col items-center justify-center rounded-2xl bg-[#FFF1F3] p-3.5 text-center text-[#7A3550] font-bold border border-[#FBDDE5]"
+                className="flex flex-col items-center justify-center rounded-2xl bg-[#FFF1F3] p-3.5 text-center text-[#E1306C] font-bold border border-[#FBDDE5] hover:bg-[#E1306C] hover:text-white transition-colors"
               >
-                <InstagramIcon className="h-5 w-5 mb-1 text-[#EF7FA3]" />
-                <span>@{STORE_CONFIG.instagramHandle}</span>
+                <InstagramIcon className="h-5 w-5 mb-1" />
+                <span className="text-[11px] opacity-80">اینستاگرام</span>
+                <span dir="ltr">@{STORE_CONFIG.instagramHandle}</span>
               </a>
             </div>
           </div>

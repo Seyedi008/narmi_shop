@@ -10,10 +10,13 @@ import {
   X,
   ChevronDown,
   User,
-  MessageCircle,
   Sparkles,
 } from "lucide-react";
-import { InstagramIcon } from "@/components/ui/SocialIcons";
+import {
+  InstagramIcon,
+  TelegramIcon,
+  BaleIcon,
+} from "@/components/ui/SocialIcons";
 import {
   CATEGORIES,
   STORE_CONFIG,
@@ -501,21 +504,37 @@ export default function Header() {
               </Link>
 
               <div className="flex items-center justify-between text-xs text-[#5A4A50] pt-1">
-                <span>پشتیبانی: {STORE_CONFIG.supportPhone}</span>
+                <a
+                  href={`tel:${STORE_CONFIG.supportPhoneTel}`}
+                  className="font-semibold hover:text-[#EF7FA3]"
+                >
+                  پشتیبانی: {STORE_CONFIG.supportPhone}
+                </a>
                 <div className="flex items-center gap-2">
                   <a
-                    href={`https://wa.me/${STORE_CONFIG.whatsappNumber}`}
+                    href={`https://t.me/${STORE_CONFIG.telegramHandle}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E3F4E8] text-[#2E8B57]"
+                    aria-label="تلگرام نرمی‌شاپ"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EFF8FE] text-[#229ED9]"
                   >
-                    <MessageCircle className="h-4 w-4" />
+                    <TelegramIcon className="h-4 w-4" />
+                  </a>
+                  <a
+                    href={`https://ble.ir/${STORE_CONFIG.baleChannelHandle}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="کانال بله نرمی‌شاپ"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E8FAF4] text-[#0FA978]"
+                  >
+                    <BaleIcon className="h-4 w-4" />
                   </a>
                   <a
                     href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBDDE5] text-[#7A3550]"
+                    aria-label="اینستاگرام نرمی‌شاپ"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBDDE5] text-[#E1306C]"
                   >
                     <InstagramIcon className="h-4 w-4" />
                   </a>

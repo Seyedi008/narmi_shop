@@ -6,11 +6,14 @@ import {
   Truck,
   RefreshCw,
   Headphones,
-  MessageCircle,
   Phone,
   ShieldCheck,
 } from "lucide-react";
-import { InstagramIcon } from "@/components/ui/SocialIcons";
+import {
+  InstagramIcon,
+  TelegramIcon,
+  BaleIcon,
+} from "@/components/ui/SocialIcons";
 import { CATEGORIES, STORE_CONFIG, CategoryItem } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import { toPersianDigits } from "@/lib/utils";
@@ -32,7 +35,7 @@ export function TrustBar() {
     {
       icon: Headphones,
       title: "پشتیبانی صمیمی و پاسخگو",
-      desc: "همراه شما در واتساپ و تلفن",
+      desc: "همراه شما در تلگرام، بله و تماس تلفنی",
     },
   ];
 
@@ -102,24 +105,36 @@ export function Footer() {
               نرمی و راحتی واقعی در خانه؛ مجموعه‌ای از لطیف‌ترین لباس‌های راحتی و
               خواب دخترانه و زنانه با پارچه‌های پنبه‌ای و ضدحساسیت.
             </p>
-            <div className="flex items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <a
                 href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
                 target="_blank"
                 rel="noreferrer"
-                aria-label="اینستاگرام نرمی‌شاپ"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors"
+                aria-label={`اینستاگرام @${STORE_CONFIG.instagramHandle}`}
+                title={`اینستاگرام: @${STORE_CONFIG.instagramHandle}`}
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#E1306C] border border-[#FBDDE5] hover:bg-[#E1306C] hover:text-white transition-colors"
               >
                 <InstagramIcon className="h-5 w-5" />
               </a>
               <a
-                href={`https://wa.me/${STORE_CONFIG.whatsappNumber}`}
+                href={`https://t.me/${STORE_CONFIG.telegramHandle}`}
                 target="_blank"
                 rel="noreferrer"
-                aria-label="واتساپ نرمی‌شاپ"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors"
+                aria-label={`تلگرام @${STORE_CONFIG.telegramHandle}`}
+                title={`تلگرام: @${STORE_CONFIG.telegramHandle}`}
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FE] text-[#229ED9] border border-[#229ED9]/20 hover:bg-[#229ED9] hover:text-white transition-colors"
               >
-                <MessageCircle className="h-5 w-5" />
+                <TelegramIcon className="h-5 w-5" />
+              </a>
+              <a
+                href={`https://ble.ir/${STORE_CONFIG.baleChannelHandle}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`کانال بله @${STORE_CONFIG.baleChannelHandle}`}
+                title={`کانال بله: @${STORE_CONFIG.baleChannelHandle}`}
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8FAF4] text-[#0FA978] border border-[#0FA978]/20 hover:bg-[#0FA978] hover:text-white transition-colors"
+              >
+                <BaleIcon className="h-5 w-5" />
               </a>
             </div>
           </div>
@@ -190,10 +205,13 @@ export function Footer() {
             <h4 className="text-base font-bold text-[#7A3550]">
               پشتیبانی و مجوزها
             </h4>
-            <div className="flex items-center gap-2 text-sm">
+            <a
+              href={`tel:${STORE_CONFIG.supportPhoneTel}`}
+              className="inline-flex items-center gap-2 text-sm hover:text-[#EF7FA3] transition-colors"
+            >
               <Phone className="h-4 w-4 text-[#EF7FA3]" />
               <span>تلفن پشتیبانی: {STORE_CONFIG.supportPhone}</span>
-            </div>
+            </a>
             <div className="flex items-center gap-3 pt-2">
               <div className="flex h-20 w-20 flex-col items-center justify-center rounded-2xl border border-[#FBDDE5] bg-[#FFF1F3]/50 p-2 text-center text-[11px] text-[#75646B]">
                 <ShieldCheck className="h-7 w-7 text-[#EF7FA3] mb-1" />

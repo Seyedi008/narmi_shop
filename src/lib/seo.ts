@@ -47,10 +47,14 @@ export function buildOrganizationJsonLd() {
     name: "نرمی شاپ | Narmi Shop",
     url: base,
     logo: `${base}/images/logo.png`,
-    sameAs: [`https://instagram.com/${STORE_CONFIG.instagramHandle}`],
+    sameAs: [
+      `https://instagram.com/${STORE_CONFIG.instagramHandle}`,
+      `https://t.me/${STORE_CONFIG.telegramHandle}`,
+      `https://ble.ir/${STORE_CONFIG.baleChannelHandle}`,
+    ],
     contactPoint: {
       "@type": "ContactPoint",
-      telephone: "+98-21-12345678",
+      telephone: STORE_CONFIG.supportPhoneTel,
       contactType: "customer service",
       areaServed: "IR",
       availableLanguage: "Persian",

@@ -15,6 +15,11 @@ import {
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { Footer } from "@/components/layout/TrustBarAndFooter";
+import {
+  InstagramIcon,
+  TelegramIcon,
+  BaleIcon,
+} from "@/components/ui/SocialIcons";
 import { STORE_CONFIG } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
 import { toPersianDigits } from "@/lib/utils";
@@ -219,18 +224,39 @@ export default function AboutClient({
           </h2>
 
           <div className="flex flex-wrap gap-3 text-xs">
-            <div className="inline-flex items-center gap-2 rounded-xl bg-[#FFF1F3] px-4 py-2.5 border border-[#FBDDE5] font-bold text-[#7A3550]">
+            <a
+              href={`tel:${STORE_CONFIG.supportPhoneTel}`}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#FFF1F3] px-4 py-2.5 border border-[#FBDDE5] font-bold text-[#7A3550] hover:border-[#EF7FA3] transition-colors"
+            >
               <Phone className="h-4 w-4 text-[#EF7FA3]" />
               <span>تلفن پشتیبانی: {STORE_CONFIG.supportPhone}</span>
-            </div>
+            </a>
             <a
-              href={`https://wa.me/${STORE_CONFIG.whatsappNumber}`}
+              href={`https://t.me/${STORE_CONFIG.telegramHandle}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#E3F4E8] px-4 py-2.5 font-bold text-[#2E8B57]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#EFF8FE] px-4 py-2.5 border border-[#229ED9]/20 font-bold text-[#229ED9] hover:bg-[#229ED9] hover:text-white transition-colors"
             >
-              <MessageCircle className="h-4 w-4" />
-              <span>پشتیبانی واتساپ</span>
+              <TelegramIcon className="h-4 w-4" />
+              <span>تلگرام: @{STORE_CONFIG.telegramHandle}</span>
+            </a>
+            <a
+              href={`https://ble.ir/${STORE_CONFIG.baleChannelHandle}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#E8FAF4] px-4 py-2.5 border border-[#0FA978]/20 font-bold text-[#0FA978] hover:bg-[#0FA978] hover:text-white transition-colors"
+            >
+              <BaleIcon className="h-4 w-4" />
+              <span>کانال بله: @{STORE_CONFIG.baleChannelHandle}</span>
+            </a>
+            <a
+              href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#FFF1F3] px-4 py-2.5 border border-[#FBDDE5] font-bold text-[#E1306C] hover:bg-[#E1306C] hover:text-white transition-colors"
+            >
+              <InstagramIcon className="h-4 w-4" />
+              <span>اینستاگرام: @{STORE_CONFIG.instagramHandle}</span>
             </a>
           </div>
 
