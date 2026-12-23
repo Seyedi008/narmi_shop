@@ -135,11 +135,20 @@ export async function DELETE(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
+    const force = searchParams.get("force") === "1";
 
     if (!id) {
       return NextResponse.json(
         { error: "شناسه دسته‌بندی الزامی است" },
         { status: 400 }
+      );
+    }
+
+    const existing = await prisma.category.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json(
+        { error: "دسته‌بندی در دیتابیس یافت نشد" },
+        { status: 404 }
       );
     }
 
@@ -153,21 +162,47 @@ export async function DELETE(req: Request) {
       },
     });
 
-    if (linkedOrderItems > 0) {
+    if (linkedOrderItems > 0 && !force) {
       return NextResponse.json(
         {
           error:
-            "محصولات این دسته‌بندی در سفارش‌های ثبت‌شده وجود دارند و قابل حذف نیستند",
+            "محصولات این دسته‌بندی در سفارش‌های ثبت‌شده وجود دارند",
+          hasLinkedOrders: true,
+          linkedCount: linkedOrderItems,
         },
-        { status: 400 }
+        { status: 409 }
       );
     }
 
-    await prisma.product.deleteMany({
-      where: { categoryId: id },
+    await prisma.$transaction(async (tx) => {
+      if (linkedOrderItems > 0) {
+        await tx.orderItem.deleteMany({
+          where: { variant: { product: { categoryId: id } } },
+        });
+      }
+      await tx.cartItemDb.deleteMany({
+        where: { variant: { product: { categoryId: id } } },
+      });
+      await tx.wishlistItem.deleteMany({
+        where: { product: { categoryId: id } },
+      });
+      await tx.productReview.deleteMany({
+        where: { product: { categoryId: id } },
+      });
+      await tx.productQuestion.deleteMany({
+        where: { product: { categoryId: id } },
+      });
+      await tx.productImage.deleteMany({
+        where: { product: { categoryId: id } },
+      });
+      await tx.productVariant.deleteMany({
+        where: { product: { categoryId: id } },
+      });
+      await tx.product.deleteMany({
+        where: { categoryId: id },
+      });
+      await tx.category.delete({ where: { id } });
     });
-
-    await prisma.category.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {

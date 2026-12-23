@@ -462,10 +462,19 @@ export async function DELETE(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
+    const force = searchParams.get("force") === "1";
     if (!id) {
       return NextResponse.json(
         { error: "شناسه محصول الزامی است" },
         { status: 400 }
+      );
+    }
+
+    const existing = await prisma.product.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json(
+        { error: "محصول در دیتابیس یافت نشد" },
+        { status: 404 }
       );
     }
 
@@ -475,17 +484,45 @@ export async function DELETE(req: Request) {
       },
     });
 
-    if (linkedOrderItems > 0) {
+    if (linkedOrderItems > 0 && !force) {
       return NextResponse.json(
         {
           error:
-            "این محصول در سفارش‌های ثبت‌شده وجود دارد و قابل حذف نیست؛ می‌توانید موجودی مدل‌های آن را ناموجود کنید",
+            "این محصول در سفارش‌های ثبت‌شده وجود دارد",
+          hasLinkedOrders: true,
+          linkedCount: linkedOrderItems,
         },
-        { status: 400 }
+        { status: 409 }
       );
     }
 
-    await prisma.product.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      if (linkedOrderItems > 0) {
+        await tx.orderItem.deleteMany({
+          where: { variant: { productId: id } },
+        });
+      }
+      await tx.cartItemDb.deleteMany({
+        where: { variant: { productId: id } },
+      });
+      await tx.wishlistItem.deleteMany({
+        where: { productId: id },
+      });
+      await tx.productReview.deleteMany({
+        where: { productId: id },
+      });
+      await tx.productQuestion.deleteMany({
+        where: { productId: id },
+      });
+      await tx.productImage.deleteMany({
+        where: { productId: id },
+      });
+      await tx.productVariant.deleteMany({
+        where: { productId: id },
+      });
+      await tx.product.delete({ where: { id } });
+    });
+
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "خطای سرور";

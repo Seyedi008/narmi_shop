@@ -109,7 +109,7 @@ export default function AdminPage() {
   // دسته‌بندی‌ها
   const [categories, setCategories] = useState<
     (CategoryItem & { _count?: { products: number } })[]
-  >(CATEGORIES);
+  >([]);
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [catName, setCatName] = useState("");
   const [catSlug, setCatSlug] = useState("");
@@ -127,7 +127,7 @@ export default function AdminPage() {
   const [newSlug, setNewSlug] = useState("");
   const [newMetaTitle, setNewMetaTitle] = useState("");
   const [newMetaDescription, setNewMetaDescription] = useState("");
-  const [newCategory, setNewCategory] = useState(CATEGORIES[0].slug);
+  const [newCategory, setNewCategory] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newMaterial, setNewMaterial] = useState("");
   const [newWashCare, setNewWashCare] = useState("");
@@ -177,6 +177,8 @@ export default function AdminPage() {
 
   // سفارش‌ها و تنظیمات
   const [orders, setOrders] = useState<any[]>([]);
+  const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
+  const [isDeletingOrders, setIsDeletingOrders] = useState(false);
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [printingOrder, setPrintingOrder] = useState<any | null>(null);
@@ -271,9 +273,11 @@ export default function AdminPage() {
       if (prodRes.ok) setProductList(await prodRes.json());
       if (catRes.ok) {
         const cats = await catRes.json();
-        if (Array.isArray(cats) && cats.length > 0) {
+        if (Array.isArray(cats)) {
           setCategories(cats);
-          if (!editingProductId) setNewCategory(cats[0].slug);
+          if (!editingProductId) {
+            setNewCategory(cats[0]?.slug || "");
+          }
         }
       }
       if (ordRes.ok) setOrders(await ordRes.json());
@@ -375,8 +379,29 @@ export default function AdminPage() {
 
     const res = await fetch(`/api/categories?id=${id}`, { method: "DELETE" });
     if (res.ok) {
+      if (editingCatId === id) resetCategoryForm();
       await loadAdminData();
       showToast("دسته‌بندی و محصولات آن حذف شدند");
+    } else if (res.status === 409) {
+      const data = await res.json().catch(() => null);
+      const countText = toPersianDigits(data?.linkedCount || 1);
+      if (
+        window.confirm(
+          `محصولات این دسته‌بندی در ${countText} قلم سفارش ثبت‌شده وجود دارند.\nآیا می‌خواهید دسته‌بندی، محصولات آن و ردیف‌های مرتبط در سفارش‌ها به‌طور کامل حذف شوند؟`
+        )
+      ) {
+        const forceRes = await fetch(`/api/categories?id=${id}&force=1`, {
+          method: "DELETE",
+        });
+        if (forceRes.ok) {
+          if (editingCatId === id) resetCategoryForm();
+          await loadAdminData();
+          showToast("دسته‌بندی و موارد مرتبط حذف شدند ✅");
+        } else {
+          const forceData = await forceRes.json().catch(() => null);
+          showToast(forceData?.error || "خطا در حذف اجباری دسته‌بندی");
+        }
+      }
     } else {
       const data = await res.json().catch(() => null);
       showToast(data?.error || "خطا در حذف دسته‌بندی");
@@ -531,6 +556,11 @@ export default function AdminPage() {
       return;
     }
 
+    if (!newCategory) {
+      showToast("لطفاً ابتدا یک دسته‌بندی ایجاد و انتخاب کنید");
+      return;
+    }
+
     if (models.some((m) => (Number(m.price) || 0) <= 0)) {
       showToast("لطفاً قیمت معتبر برای تمام مدل‌ها وارد کنید");
       return;
@@ -582,6 +612,26 @@ export default function AdminPage() {
       if (editingProductId === id) resetProductForm();
       await loadAdminData();
       showToast("محصول حذف شد");
+    } else if (res.status === 409) {
+      const data = await res.json().catch(() => null);
+      const countText = toPersianDigits(data?.linkedCount || 1);
+      if (
+        window.confirm(
+          `این محصول در ${countText} قلم سفارش ثبت‌شده وجود دارد.\nآیا می‌خواهید محصول و ردیف مرتبط آن در سفارش‌ها به‌طور کامل از دیتابیس حذف شوند؟`
+        )
+      ) {
+        const forceRes = await fetch(`/api/products?id=${id}&force=1`, {
+          method: "DELETE",
+        });
+        if (forceRes.ok) {
+          if (editingProductId === id) resetProductForm();
+          await loadAdminData();
+          showToast("محصول و ردیف‌های مرتبط حذف شدند ✅");
+        } else {
+          const forceData = await forceRes.json().catch(() => null);
+          showToast(forceData?.error || "خطا در حذف اجباری محصول");
+        }
+      }
     } else {
       const data = await res.json().catch(() => null);
       showToast(data?.error || "خطا در حذف محصول");
@@ -781,6 +831,66 @@ export default function AdminPage() {
       const data = await res.json().catch(() => null);
       showToast(data?.error || "خطا در به‌روزرسانی سفارش");
       await loadAdminData();
+    }
+  };
+
+  const handleDeleteOrder = async (order: any) => {
+    const shouldRestore =
+      order.status === "registered" || order.status === "preparing";
+    const msg = shouldRestore
+      ? `آیا از حذف کامل سفارش «${order.orderNumber}» از دیتابیس مطمئن هستید؟\n(موجودی کالاهای این سفارش به انبار برگردانده می‌شود)`
+      : `آیا از حذف کامل سفارش «${order.orderNumber}» از دیتابیس مطمئن هستید؟\nاین عملیات قابل بازگشت نیست.`;
+
+    if (!window.confirm(msg)) return;
+
+    setIsDeletingOrders(true);
+    try {
+      const res = await fetch(
+        `/api/orders?id=${order.id}&restoreStock=${shouldRestore ? "1" : "0"}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        setSelectedOrderIds((prev) => prev.filter((id) => id !== order.id));
+        await loadAdminData();
+        showToast("سفارش به‌طور کامل از دیتابیس حذف شد 🗑️");
+      } else {
+        const data = await res.json().catch(() => null);
+        showToast(data?.error || "خطا در حذف سفارش");
+      }
+    } finally {
+      setIsDeletingOrders(false);
+    }
+  };
+
+  const handleBulkDeleteOrders = async () => {
+    if (selectedOrderIds.length === 0) return;
+    if (
+      !window.confirm(
+        `آیا از حذف کامل ${toPersianDigits(
+          selectedOrderIds.length
+        )} سفارش انتخاب‌شده از دیتابیس مطمئن هستید؟\nموجودی سفارش‌های «ثبت اولیه» و «درحال بسته‌بندی» به انبار برگردانده می‌شود.`
+      )
+    ) {
+      return;
+    }
+
+    setIsDeletingOrders(true);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedOrderIds, restoreStock: true }),
+      });
+      if (res.ok) {
+        setSelectedOrderIds([]);
+        await loadAdminData();
+        showToast("سفارش‌های انتخاب‌شده از دیتابیس حذف شدند 🗑️");
+      } else {
+        const data = await res.json().catch(() => null);
+        showToast(data?.error || "خطا در حذف گروهی سفارش‌ها");
+      }
+    } finally {
+      setIsDeletingOrders(false);
     }
   };
 
@@ -1374,11 +1484,15 @@ export default function AdminPage() {
                       onChange={(e) => setNewCategory(e.target.value)}
                       className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5]"
                     >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.slug}>
-                          {c.name}
-                        </option>
-                      ))}
+                      {categories.length === 0 ? (
+                        <option value="">ابتدا یک دسته‌بندی بسازید</option>
+                      ) : (
+                        categories.map((c) => (
+                          <option key={c.id} value={c.slug}>
+                            {c.name}
+                          </option>
+                        ))
+                      )}
                     </select>
                   </div>
                   <div>
@@ -2546,6 +2660,42 @@ export default function AdminPage() {
                   <option value="cancelled">لغو شده</option>
                   <option value="returned">مرجوع شده</option>
                 </select>
+                {filteredAdminOrders.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const filteredIds = filteredAdminOrders.map((o) => o.id);
+                        const allSelected = filteredIds.every((id) =>
+                          selectedOrderIds.includes(id)
+                        );
+                        setSelectedOrderIds(allSelected ? [] : filteredIds);
+                      }}
+                      className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-bold text-[#7A3550] border border-[#FBDDE5] hover:bg-[#FBDDE5] transition-colors cursor-pointer"
+                    >
+                      {filteredAdminOrders.every((o) =>
+                        selectedOrderIds.includes(o.id)
+                      )
+                        ? "لغو انتخاب همه"
+                        : `انتخاب همه (${toPersianDigits(
+                            filteredAdminOrders.length
+                          )})`}
+                    </button>
+                    {selectedOrderIds.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={isDeletingOrders}
+                        onClick={handleBulkDeleteOrders}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-600 disabled:opacity-60 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>
+                          حذف {toPersianDigits(selectedOrderIds.length)} سفارش
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
 
               {filteredAdminOrders.length === 0 ? (
@@ -2564,22 +2714,37 @@ export default function AdminPage() {
                       className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-base font-bold text-[#7A3550]">
-                              {order.orderNumber} — {order.customerName}
-                            </h3>
-                            <span
-                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${stMeta.color}`}
-                            >
-                              {stMeta.label}
-                            </span>
+                        <div className="flex items-start gap-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedOrderIds.includes(order.id)}
+                            onChange={(e) => {
+                              setSelectedOrderIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, order.id]
+                                  : prev.filter((id) => id !== order.id)
+                              );
+                            }}
+                            aria-label={`انتخاب سفارش ${order.orderNumber}`}
+                            className="mt-1.5 h-4 w-4 accent-[#EF7FA3] cursor-pointer"
+                          />
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-base font-bold text-[#7A3550]">
+                                {order.orderNumber} — {order.customerName}
+                              </h3>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${stMeta.color}`}
+                              >
+                                {stMeta.label}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#75646B] mt-1">
+                              {toPersianDigits(order.phone)} |{" "}
+                              {formatPrice(order.total)} |{" "}
+                              {formatPersianDate(order.createdAt)}
+                            </p>
                           </div>
-                          <p className="text-xs text-[#75646B] mt-1">
-                            {toPersianDigits(order.phone)} |{" "}
-                            {formatPrice(order.total)} |{" "}
-                            {formatPersianDate(order.createdAt)}
-                          </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2.5">
                           <button
@@ -2589,6 +2754,15 @@ export default function AdminPage() {
                           >
                             <Printer className="h-3.5 w-3.5" />
                             <span>چاپ فاکتور</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeletingOrders}
+                            onClick={() => handleDeleteOrder(order)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 border border-rose-200 hover:bg-rose-500 hover:text-white disabled:opacity-60 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>حذف</span>
                           </button>
                           <select
                             value={order.status}

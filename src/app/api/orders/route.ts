@@ -440,3 +440,92 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export async function DELETE(req: Request) {
+  try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const idParam = searchParams.get("id");
+    const restoreStockParam = searchParams.get("restoreStock");
+
+    let bodyIds: string[] = [];
+    let bodyRestoreStock: boolean | undefined;
+    if (!idParam) {
+      try {
+        const body = await req.json();
+        if (Array.isArray(body?.ids)) {
+          bodyIds = body.ids.filter(
+            (v: unknown): v is string => typeof v === "string" && v.trim().length > 0
+          );
+        }
+        if (typeof body?.restoreStock === "boolean") {
+          bodyRestoreStock = body.restoreStock;
+        }
+      } catch {
+        // بدنه JSON اختیاری است
+      }
+    }
+
+    const targetIds = idParam ? [idParam] : Array.from(new Set(bodyIds));
+    if (targetIds.length === 0) {
+      return NextResponse.json(
+        { error: "شناسه سفارش برای حذف الزامی است" },
+        { status: 400 }
+      );
+    }
+
+    const shouldRestoreStock =
+      restoreStockParam === "1" ||
+      restoreStockParam === "true" ||
+      bodyRestoreStock === true;
+
+    const result = await prisma.$transaction(async (tx) => {
+      const ordersToDelete = await tx.order.findMany({
+        where: { id: { in: targetIds } },
+        include: { items: true },
+      });
+
+      if (ordersToDelete.length === 0) {
+        return { deletedCount: 0 };
+      }
+
+      if (shouldRestoreStock) {
+        for (const ord of ordersToDelete) {
+          if (ord.status === "registered" || ord.status === "preparing") {
+            for (const item of ord.items) {
+              await tx.productVariant.updateMany({
+                where: { id: item.variantId },
+                data: { stock: { increment: item.quantity } },
+              });
+            }
+          }
+        }
+      }
+
+      await tx.orderItem.deleteMany({
+        where: { orderId: { in: ordersToDelete.map((o) => o.id) } },
+      });
+
+      const deleted = await tx.order.deleteMany({
+        where: { id: { in: ordersToDelete.map((o) => o.id) } },
+      });
+
+      return { deletedCount: deleted.count };
+    });
+
+    if (result.deletedCount === 0) {
+      return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      deletedCount: result.deletedCount,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
