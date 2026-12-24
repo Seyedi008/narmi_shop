@@ -100,8 +100,8 @@ async function CampaignPageData({ slug }: { slug: string }) {
   };
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
-    { name: "صفحه اصلی", path: "/" },
-    { name: found.title, path: `/p/${encodeURIComponent(found.slug)}` },
+    { name: "صفحه اصلی", url: "/" },
+    { name: found.title, url: `/p/${encodeURIComponent(found.slug)}` },
   ]);
 
   return (
