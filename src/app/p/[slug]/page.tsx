@@ -68,7 +68,12 @@ export async function generateMetadata({
   };
 }
 
-async function CampaignPageData({ slug }: { slug: string }) {
+async function CampaignPageData({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
   await connection();
   const decoded = decodeURIComponent(slug);
   const found = await prisma.campaignPage
@@ -117,13 +122,11 @@ async function CampaignPageData({ slug }: { slug: string }) {
   );
 }
 
-export default async function CampaignPageRoute({
+export default function CampaignPageRoute({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
-
   return (
     <Suspense
       fallback={
@@ -132,7 +135,7 @@ export default async function CampaignPageRoute({
         </div>
       }
     >
-      <CampaignPageData slug={slug} />
+      <CampaignPageData params={params} />
     </Suspense>
   );
 }
