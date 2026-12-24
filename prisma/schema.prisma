@@ -30,9 +30,28 @@ model HeroSlide {
   image     String
   ctaText   String   @default("مشاهده و خرید کلکسیون")
   ctaLink   String   @default("/products")
+  config    String   @default("{}")
   order     Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
+}
+
+model CampaignPage {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  badge           String?
+  coverImage      String?
+  content         String
+  highlights      String   @default("[]")
+  buttons         String   @default("[]")
+  pollQuestion    String?
+  pollOptions     String   @default("[]")
+  isActive        Boolean  @default(true)
+  metaTitle       String?
+  metaDescription String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model HomeSection {

@@ -15,21 +15,36 @@ import {
   RotateCcw,
   Save,
   Layers,
+  FileText,
+  ExternalLink,
+  BarChart3,
+  X,
 } from "lucide-react";
-import { CategoryItem } from "@/data/mockData";
+import { CategoryItem, ProductItem, STORE_CONFIG } from "@/data/mockData";
 import {
+  CampaignButton,
+  CampaignPageItem,
+  CampaignPollOption,
   HOME_SECTION_TYPE_LABELS,
+  HeroSlideConfig,
   HeroSlideItem,
+  HeroSlideLayout,
+  HeroSlideTheme,
   HomeSectionConfig,
   HomeSectionItem,
   HomeSectionType,
   PromoBannerItem,
+  parseCampaignButtons,
+  parseHeroSlideConfig,
+  parsePollOptions,
   parseSectionConfig,
+  parseStringArray,
 } from "@/lib/home-types";
 import { toPersianDigits } from "@/lib/utils";
 
 interface HomeBuilderPanelProps {
   categories: CategoryItem[];
+  products?: ProductItem[];
   showToast: (msg: string) => void;
 }
 
@@ -43,11 +58,13 @@ const createEmptyBanner = (): PromoBannerItem => ({
 
 export default function HomeBuilderPanel({
   categories,
+  products = [],
   showToast,
 }: HomeBuilderPanelProps) {
   const [loading, setLoading] = useState(true);
   const [slides, setSlides] = useState<HeroSlideItem[]>([]);
   const [sections, setSections] = useState<HomeSectionItem[]>([]);
+  const [pages, setPages] = useState<CampaignPageItem[]>([]);
   const [showHero, setShowHero] = useState(true);
   const [autoplaySec, setAutoplaySec] = useState("5");
 
@@ -59,7 +76,42 @@ export default function HomeBuilderPanel({
   const [slideImage, setSlideImage] = useState("");
   const [slideCtaText, setSlideCtaText] = useState("مشاهده و خرید کلکسیون");
   const [slideCtaLink, setSlideCtaLink] = useState("/products");
+  const [slideLayoutMode, setSlideLayoutMode] =
+    useState<HeroSlideLayout>("split");
+  const [slideTheme, setSlideTheme] = useState<HeroSlideTheme>("rose");
+  const [slideShowStorePerks, setSlideShowStorePerks] = useState(false);
+  const [slideCustomTagsText, setSlideCustomTagsText] = useState("");
+  const [slideShowCta, setSlideShowCta] = useState(true);
+  const [slideOpenInNewTab, setSlideOpenInNewTab] = useState(false);
+  const [slideClickableImage, setSlideClickableImage] = useState(false);
+  const [slidePosterTextVisible, setSlidePosterTextVisible] = useState(true);
+  const [slidePosterOverlay, setSlidePosterOverlay] = useState<
+    "none" | "soft" | "dark"
+  >("soft");
+  const [showSecondaryCta, setShowSecondaryCta] = useState(false);
+  const [slideSecondaryCtaText, setSlideSecondaryCtaText] = useState("");
+  const [slideSecondaryCtaLink, setSlideSecondaryCtaLink] = useState("");
+  const [slideSecondaryNewTab, setSlideSecondaryNewTab] = useState(false);
   const [uploadingSlideImg, setUploadingSlideImg] = useState(false);
+
+  // فرم صفحات اختصاصی (خبر، معرفی کانال، کمپین، نظرسنجی)
+  const [editingPageId, setEditingPageId] = useState<string | null>(null);
+  const [pageTitle, setPageTitle] = useState("");
+  const [pageSlug, setPageSlug] = useState("");
+  const [pageBadge, setPageBadge] = useState("");
+  const [pageCoverImage, setPageCoverImage] = useState("");
+  const [uploadingPageImg, setUploadingPageImg] = useState(false);
+  const [pageContent, setPageContent] = useState("");
+  const [pageHighlightsText, setPageHighlightsText] = useState("");
+  const [pageButtons, setPageButtons] = useState<CampaignButton[]>([]);
+  const [hasPagePoll, setHasPagePoll] = useState(false);
+  const [pagePollQuestion, setPagePollQuestion] = useState("");
+  const [pagePollOptions, setPagePollOptions] = useState<CampaignPollOption[]>([
+    { id: "opt-1", label: "", votes: 0 },
+    { id: "opt-2", label: "", votes: 0 },
+  ]);
+  const [pageMetaTitle, setPageMetaTitle] = useState("");
+  const [pageMetaDescription, setPageMetaDescription] = useState("");
 
   // فرم بخش صفحه اصلی
   const [editingSecId, setEditingSecId] = useState<string | null>(null);
@@ -85,15 +137,22 @@ export default function HomeBuilderPanel({
 
   const loadData = async () => {
     try {
-      const res = await fetch("/api/home-builder?init=1");
-      if (res.ok) {
-        const data = await res.json();
+      const [hbRes, pagesRes] = await Promise.all([
+        fetch("/api/home-builder?init=1"),
+        fetch("/api/pages"),
+      ]);
+      if (hbRes.ok) {
+        const data = await hbRes.json();
         setSlides(data.slides || []);
         setSections(data.sections || []);
         setShowHero(data.showHero ?? true);
         setAutoplaySec(
           String(Math.round((data.heroAutoplayMs || 5000) / 1000))
         );
+      }
+      if (pagesRes.ok) {
+        const pagesData = await pagesRes.json();
+        if (Array.isArray(pagesData)) setPages(pagesData);
       }
     } catch {
       showToast("خطا در بارگذاری چیدمان صفحه اصلی");
@@ -150,6 +209,19 @@ export default function HomeBuilderPanel({
     setSlideImage("");
     setSlideCtaText("مشاهده و خرید کلکسیون");
     setSlideCtaLink("/products");
+    setSlideLayoutMode("split");
+    setSlideTheme("rose");
+    setSlideShowStorePerks(false);
+    setSlideCustomTagsText("");
+    setSlideShowCta(true);
+    setSlideOpenInNewTab(false);
+    setSlideClickableImage(false);
+    setSlidePosterTextVisible(true);
+    setSlidePosterOverlay("soft");
+    setShowSecondaryCta(false);
+    setSlideSecondaryCtaText("");
+    setSlideSecondaryCtaLink("");
+    setSlideSecondaryNewTab(false);
   };
 
   const handleSaveSlide = async (e: React.FormEvent) => {
@@ -158,6 +230,33 @@ export default function HomeBuilderPanel({
       showToast("لطفاً عنوان و تصویر اسلاید را مشخص کنید");
       return;
     }
+
+    const customTags = slideCustomTagsText
+      .split(/[،,]/)
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 6);
+
+    const slideConfig: HeroSlideConfig = {
+      layoutMode: slideLayoutMode,
+      theme: slideTheme,
+      showStorePerks: slideShowStorePerks,
+      customTags,
+      showCta: slideShowCta,
+      openInNewTab: slideOpenInNewTab,
+      clickableImage: slideClickableImage,
+      posterOverlay: slidePosterOverlay,
+      posterTextVisible: slidePosterTextVisible,
+      ...(showSecondaryCta &&
+      slideSecondaryCtaText.trim() &&
+      slideSecondaryCtaLink.trim()
+        ? {
+            secondaryCtaText: slideSecondaryCtaText.trim(),
+            secondaryCtaLink: slideSecondaryCtaLink.trim(),
+            secondaryOpenInNewTab: slideSecondaryNewTab,
+          }
+        : {}),
+    };
 
     const isEditing = Boolean(editingSlideId);
     const res = await fetch("/api/home-builder", {
@@ -172,6 +271,7 @@ export default function HomeBuilderPanel({
         image: slideImage,
         ctaText: slideCtaText,
         ctaLink: slideCtaLink,
+        config: slideConfig,
       }),
     });
 
@@ -232,6 +332,138 @@ export default function HomeBuilderPanel({
       if (editingSlideId === id) resetSlideForm();
       setSlides((prev) => prev.filter((s) => s.id !== id));
       showToast("اسلاید حذف شد");
+    }
+  };
+
+  // --- صفحات اختصاصی (خبر، معرفی کانال، کمپین، نظرسنجی) ---
+  const resetPageForm = () => {
+    setEditingPageId(null);
+    setPageTitle("");
+    setPageSlug("");
+    setPageBadge("");
+    setPageCoverImage("");
+    setPageContent("");
+    setPageHighlightsText("");
+    setPageButtons([]);
+    setHasPagePoll(false);
+    setPagePollQuestion("");
+    setPagePollOptions([
+      { id: "opt-1", label: "", votes: 0 },
+      { id: "opt-2", label: "", votes: 0 },
+    ]);
+    setPageMetaTitle("");
+    setPageMetaDescription("");
+  };
+
+  const handleStartEditPage = (p: CampaignPageItem) => {
+    setEditingPageId(p.id);
+    setPageTitle(p.title);
+    setPageSlug(p.slug);
+    setPageBadge(p.badge || "");
+    setPageCoverImage(p.coverImage || "");
+    setPageContent(p.content);
+    setPageHighlightsText(parseStringArray(p.highlights).join("\n"));
+    setPageButtons(parseCampaignButtons(p.buttons));
+    const parsedOpts = parsePollOptions(p.pollOptions);
+    const pollActive = Boolean(p.pollQuestion && parsedOpts.length > 0);
+    setHasPagePoll(pollActive);
+    setPagePollQuestion(p.pollQuestion || "");
+    setPagePollOptions(
+      parsedOpts.length >= 2
+        ? parsedOpts
+        : [
+            { id: "opt-1", label: "", votes: 0 },
+            { id: "opt-2", label: "", votes: 0 },
+          ]
+    );
+    setPageMetaTitle(p.metaTitle || "");
+    setPageMetaDescription(p.metaDescription || "");
+    document
+      .getElementById("campaign-pages-builder")
+      ?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const handleSavePage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pageTitle.trim() || !pageContent.trim()) {
+      showToast("لطفاً عنوان و متن صفحه را وارد کنید");
+      return;
+    }
+
+    const highlights = pageHighlightsText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const validButtons = pageButtons.filter(
+      (b) => b.label.trim() && b.url.trim()
+    );
+
+    const validPollOpts = hasPagePoll
+      ? pagePollOptions.filter((o) => o.label.trim())
+      : [];
+
+    if (hasPagePoll && (!pagePollQuestion.trim() || validPollOpts.length < 2)) {
+      showToast("برای نظرسنجی، سوال و حداقل ۲ گزینه وارد کنید");
+      return;
+    }
+
+    const isEditing = Boolean(editingPageId);
+    const res = await fetch("/api/pages", {
+      method: isEditing ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...(isEditing ? { id: editingPageId } : {}),
+        title: pageTitle.trim(),
+        slug: pageSlug.trim(),
+        badge: pageBadge.trim(),
+        coverImage: pageCoverImage.trim(),
+        content: pageContent.trim(),
+        highlights,
+        buttons: validButtons,
+        pollQuestion: hasPagePoll ? pagePollQuestion.trim() : "",
+        pollOptions: validPollOpts,
+        metaTitle: pageMetaTitle.trim(),
+        metaDescription: pageMetaDescription.trim(),
+      }),
+    });
+
+    const data = await res.json().catch(() => null);
+    if (res.ok) {
+      resetPageForm();
+      await loadData();
+      showToast(
+        isEditing
+          ? "صفحه اختصاصی ویرایش شد ✅"
+          : `صفحه /p/${data?.slug || ""} ساخته شد ✨`
+      );
+    } else {
+      showToast(data?.error || "خطا در ذخیره صفحه");
+    }
+  };
+
+  const handleTogglePage = async (p: CampaignPageItem) => {
+    const res = await fetch("/api/pages", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: p.id, isActive: !p.isActive }),
+    });
+    if (res.ok) {
+      setPages((prev) =>
+        prev.map((item) =>
+          item.id === p.id ? { ...item, isActive: !p.isActive } : item
+        )
+      );
+    }
+  };
+
+  const handleDeletePage = async (id: string) => {
+    if (!window.confirm("آیا از حذف این صفحه اختصاصی مطمئن هستید؟")) return;
+    const res = await fetch(`/api/pages?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      if (editingPageId === id) resetPageForm();
+      setPages((prev) => prev.filter((p) => p.id !== id));
+      showToast("صفحه حذف شد");
     }
   };
 
@@ -476,7 +708,7 @@ export default function HomeBuilderPanel({
 
         <form
           onSubmit={handleSaveSlide}
-          className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-3 text-xs"
+          className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-4 text-xs"
         >
           <div className="flex items-center justify-between">
             <span className="font-bold text-[#7A3550]">
@@ -493,66 +725,121 @@ export default function HomeBuilderPanel({
             )}
           </div>
 
+          {/* انتخاب حالت نمایش و تم رنگی اسلاید */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="rounded-xl bg-white p-3 border border-[#FBDDE5] space-y-2">
+              <p className="font-bold text-[#7A3550] text-[11px]">
+                حالت نمایش اسلاید:
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSlideLayoutMode("split")}
+                  className={`rounded-xl px-3 py-2 font-bold border cursor-pointer transition-colors ${
+                    slideLayoutMode === "split"
+                      ? "bg-[#EF7FA3] text-white border-[#EF7FA3]"
+                      : "bg-[#FFF9F9] text-[#5A4A50] border-[#FBDDE5]"
+                  }`}
+                >
+                  متن + عکس کنار هم
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSlideLayoutMode("poster")}
+                  className={`rounded-xl px-3 py-2 font-bold border cursor-pointer transition-colors ${
+                    slideLayoutMode === "poster"
+                      ? "bg-[#EF7FA3] text-white border-[#EF7FA3]"
+                      : "bg-[#FFF9F9] text-[#5A4A50] border-[#FBDDE5]"
+                  }`}
+                >
+                  پوستر تمام‌عرض گرافیکی
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white p-3 border border-[#FBDDE5] space-y-2">
+              <p className="font-bold text-[#7A3550] text-[11px]">
+                تم رنگی اسلاید و دکمه:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: "rose", label: "صورتی نرمی", dot: "bg-[#EF7FA3]" },
+                  { id: "bale", label: "سبز بله", dot: "bg-[#0FA978]" },
+                  { id: "telegram", label: "آبی تلگرام", dot: "bg-[#229ED9]" },
+                  { id: "lavender", label: "یاسی", dot: "bg-[#8B5CF6]" },
+                  { id: "cream", label: "کرم گرم", dot: "bg-[#B86B35]" },
+                  { id: "dark", label: "تیره شیک", dot: "bg-[#3D1E2E]" },
+                ].map((th) => (
+                  <button
+                    key={th.id}
+                    type="button"
+                    onClick={() => setSlideTheme(th.id as HeroSlideTheme)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold border cursor-pointer ${
+                      slideTheme === th.id
+                        ? "bg-[#7A3550] text-white border-[#7A3550]"
+                        : "bg-[#FFF9F9] text-[#5A4A50] border-[#FBDDE5]"
+                    }`}
+                  >
+                    <span className={`h-2.5 w-2.5 rounded-full ${th.dot}`} />
+                    <span>{th.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {slideLayoutMode === "poster" && (
+            <div className="rounded-xl bg-white p-3 border border-[#FBDDE5] flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2 font-bold text-[#7A3550] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={slidePosterTextVisible}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setSlidePosterTextVisible(checked);
+                    if (!checked) setSlideClickableImage(true);
+                  }}
+                  className="accent-[#EF7FA3]"
+                />
+                <span>
+                  نمایش متن و دکمه روی پوستر (برای پوستر آماده دارای متن، تیک
+                  را بردارید)
+                </span>
+              </label>
+
+              {slidePosterTextVisible && (
+                <select
+                  value={slidePosterOverlay}
+                  onChange={(e) =>
+                    setSlidePosterOverlay(
+                      e.target.value as "none" | "soft" | "dark"
+                    )
+                  }
+                  className="rounded-lg bg-[#FFF1F3] px-2.5 py-1.5 border border-[#FBDDE5] text-[11px] font-bold text-[#7A3550]"
+                >
+                  <option value="soft">سایه ملایم برای خوانایی متن</option>
+                  <option value="dark">سایه تیره‌تر</option>
+                  <option value="none">بدون سایه اضافی</option>
+                </select>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
               value={slideTitle}
               onChange={(e) => setSlideTitle(e.target.value)}
-              placeholder="عنوان اصلی اسلاید *"
+              placeholder="عنوان اصلی اسلاید (برای سئو و جایگزین عکس هم استفاده می‌شود) *"
               className="rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5]"
             />
             <input
               type="text"
               value={slideBadge}
               onChange={(e) => setSlideBadge(e.target.value)}
-              placeholder="برچسب بالای عنوان (مثلاً: کالکسیون بهاره)"
+              placeholder="برچسب بالای عنوان (اختیاری - مثلاً: کانال رسمی بله)"
               className="rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5]"
             />
-            <input
-              type="text"
-              value={slideCtaText}
-              onChange={(e) => setSlideCtaText(e.target.value)}
-              placeholder="متن دکمه (مثلاً: مشاهده و خرید)"
-              className="rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5]"
-            />
-            <div className="space-y-1">
-              <input
-                type="text"
-                dir="ltr"
-                value={slideCtaLink}
-                onChange={(e) => setSlideCtaLink(e.target.value)}
-                placeholder="/products"
-                className="w-full rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5] text-left"
-              />
-              <div className="flex flex-wrap gap-1 text-[10px]">
-                <button
-                  type="button"
-                  onClick={() => setSlideCtaLink("/products")}
-                  className="rounded bg-white px-2 py-0.5 border border-[#FBDDE5] cursor-pointer"
-                >
-                  همه محصولات
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSlideCtaLink("/products?sort=discount")}
-                  className="rounded bg-white px-2 py-0.5 border border-[#FBDDE5] cursor-pointer"
-                >
-                  تخفیف‌دارها
-                </button>
-                {categories.slice(0, 3).map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() =>
-                      setSlideCtaLink(`/products?category=${c.slug}`)
-                    }
-                    className="rounded bg-white px-2 py-0.5 border border-[#FBDDE5] cursor-pointer"
-                  >
-                    {c.name}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
 
           <textarea
@@ -562,6 +849,265 @@ export default function HomeBuilderPanel({
             placeholder="توضیح کوتاه اسلاید (اختیاری)"
             className="w-full rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5]"
           />
+
+          {/* دکمه اصلی و انتخاب مقصد */}
+          <div className="rounded-xl bg-white p-3.5 border border-[#FBDDE5] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-1.5 font-bold text-[#7A3550] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={slideShowCta}
+                    onChange={(e) => setSlideShowCta(e.target.checked)}
+                    className="accent-[#EF7FA3]"
+                  />
+                  <span>نمایش دکمه اصلی</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-bold text-[#7A3550] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={slideClickableImage}
+                    onChange={(e) => setSlideClickableImage(e.target.checked)}
+                    className="accent-[#EF7FA3]"
+                  />
+                  <span>کلیک روی تصویر هم لینک را باز کند</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-bold text-[#7A3550] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={slideOpenInNewTab}
+                    onChange={(e) => setSlideOpenInNewTab(e.target.checked)}
+                    className="accent-[#EF7FA3]"
+                  />
+                  <span>باز شدن در تب جدید</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {slideShowCta && (
+                <input
+                  type="text"
+                  value={slideCtaText}
+                  onChange={(e) => setSlideCtaText(e.target.value)}
+                  placeholder="متن دکمه (مثلاً: عضویت در کانال بله)"
+                  className="rounded-xl bg-[#FFF9F9] px-3.5 py-2.5 border border-[#FBDDE5]"
+                />
+              )}
+              <input
+                type="text"
+                dir="ltr"
+                value={slideCtaLink}
+                onChange={(e) => setSlideCtaLink(e.target.value)}
+                placeholder="/products یا https://ble.ir/Narmishop_ir"
+                className={`rounded-xl bg-[#FFF9F9] px-3.5 py-2.5 border border-[#FBDDE5] text-left ${
+                  !slideShowCta ? "sm:col-span-2" : ""
+                }`}
+              />
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-[#75646B] font-semibold">
+                  مقصد سریع:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSlideCtaLink("/products");
+                    setSlideOpenInNewTab(false);
+                  }}
+                  className="rounded-lg bg-[#FFF1F3] px-2.5 py-1 border border-[#FBDDE5] font-semibold text-[#7A3550] cursor-pointer"
+                >
+                  همه محصولات
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSlideCtaLink("/products?sort=discount");
+                    setSlideOpenInNewTab(false);
+                  }}
+                  className="rounded-lg bg-[#FFF1F3] px-2.5 py-1 border border-[#FBDDE5] font-semibold text-[#7A3550] cursor-pointer"
+                >
+                  تخفیف‌دارها
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSlideCtaLink(
+                      `https://ble.ir/${STORE_CONFIG.baleChannelHandle}`
+                    );
+                    setSlideOpenInNewTab(true);
+                  }}
+                  className="rounded-lg bg-[#E8FAF4] px-2.5 py-1 border border-[#0FA978]/30 font-bold text-[#0FA978] cursor-pointer"
+                >
+                  کانال بله مستقیم
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSlideCtaLink(
+                      `https://t.me/${STORE_CONFIG.telegramHandle}`
+                    );
+                    setSlideOpenInNewTab(true);
+                  }}
+                  className="rounded-lg bg-[#EFF8FE] px-2.5 py-1 border border-[#229ED9]/30 font-bold text-[#229ED9] cursor-pointer"
+                >
+                  تلگرام مستقیم
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSlideCtaLink(
+                      `https://instagram.com/${STORE_CONFIG.instagramHandle}`
+                    );
+                    setSlideOpenInNewTab(true);
+                  }}
+                  className="rounded-lg bg-[#FFF1F3] px-2.5 py-1 border border-[#E1306C]/30 font-bold text-[#E1306C] cursor-pointer"
+                >
+                  اینستاگرام
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    setSlideCtaLink(`/products?category=${e.target.value}`);
+                    setSlideOpenInNewTab(false);
+                  }}
+                  className="rounded-lg bg-[#FFF9F9] px-2.5 py-1.5 border border-[#FBDDE5] text-[11px] text-[#7A3550]"
+                >
+                  <option value="">انتخاب یک دسته‌بندی...</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.slug}>
+                      دسته: {c.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    setSlideCtaLink(`/product/${encodeURIComponent(e.target.value)}`);
+                    setSlideOpenInNewTab(false);
+                  }}
+                  className="rounded-lg bg-[#FFF9F9] px-2.5 py-1.5 border border-[#FBDDE5] text-[11px] text-[#7A3550]"
+                >
+                  <option value="">لینک به یک محصول خاص...</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.slug}>
+                      محصول: {p.title}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex gap-1.5">
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      setSlideCtaLink(`/p/${encodeURIComponent(e.target.value)}`);
+                      setSlideOpenInNewTab(false);
+                    }}
+                    className="flex-1 rounded-lg bg-[#FFF9F9] px-2.5 py-1.5 border border-[#FBDDE5] text-[11px] text-[#7A3550]"
+                  >
+                    <option value="">انتخاب صفحه اختصاصی...</option>
+                    {pages.map((pg) => (
+                      <option key={pg.id} value={pg.slug}>
+                        صفحه: {pg.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      document
+                        .getElementById("campaign-pages-builder")
+                        ?.scrollIntoView({ behavior: "smooth" })
+                    }
+                    className="rounded-lg bg-[#FBDDE5] px-2 py-1 text-[10px] font-bold text-[#7A3550] shrink-0 cursor-pointer"
+                    title="ساخت صفحه اختصاصی جدید"
+                  >
+                    + صفحه جدید
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t border-[#FBDDE5] pt-2.5 space-y-2">
+              <label className="inline-flex items-center gap-1.5 font-bold text-[#7A3550] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showSecondaryCta}
+                  onChange={(e) => setShowSecondaryCta(e.target.checked)}
+                  className="accent-[#EF7FA3]"
+                />
+                <span>افزودن دکمه دوم (اختیاری)</span>
+              </label>
+
+              {showSecondaryCta && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    value={slideSecondaryCtaText}
+                    onChange={(e) => setSlideSecondaryCtaText(e.target.value)}
+                    placeholder="متن دکمه دوم"
+                    className="rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5]"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={slideSecondaryCtaLink}
+                    onChange={(e) => setSlideSecondaryCtaLink(e.target.value)}
+                    placeholder="لینک دکمه دوم"
+                    className="rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5] text-left"
+                  />
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#7A3550] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={slideSecondaryNewTab}
+                      onChange={(e) => setSlideSecondaryNewTab(e.target.checked)}
+                      className="accent-[#EF7FA3]"
+                    />
+                    <span>دکمه دوم در تب جدید</span>
+                  </label>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* نشان‌ها و تگ‌های پایین اسلاید */}
+          <div className="rounded-xl bg-white p-3.5 border border-[#FBDDE5] space-y-2.5">
+            <label className="inline-flex items-center gap-2 font-bold text-[#7A3550] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={slideShowStorePerks}
+                onChange={(e) => setSlideShowStorePerks(e.target.checked)}
+                className="accent-[#EF7FA3]"
+              />
+              <span>
+                نمایش نشان‌های پیش‌فرض فروشگاه (تخفیف خرید اول و ارسال رایگان)
+                روی این اسلاید
+              </span>
+            </label>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[#75646B] mb-1">
+                تگ‌ها / نکات کوتاه دلخواه پایین اسلاید (اختیاری — با ویرگول «،»
+                جدا کنید؛ اگر خالی باشد چیزی نشان داده نمی‌شود)
+              </label>
+              <input
+                type="text"
+                value={slideCustomTagsText}
+                onChange={(e) => setSlideCustomTagsText(e.target.value)}
+                placeholder="مثلاً: اطلاع‌رسانی شارژ مدل‌ها، کد تخفیف اختصاصی اعضا"
+                className="w-full rounded-xl bg-[#FFF9F9] px-3.5 py-2 border border-[#FBDDE5]"
+              />
+            </div>
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -674,6 +1220,7 @@ export default function HomeBuilderPanel({
                 <button
                   type="button"
                   onClick={() => {
+                    const cfg = parseHeroSlideConfig(sl.config);
                     setEditingSlideId(sl.id);
                     setSlideBadge(sl.badge || "");
                     setSlideTitle(sl.title);
@@ -681,6 +1228,22 @@ export default function HomeBuilderPanel({
                     setSlideImage(sl.image);
                     setSlideCtaText(sl.ctaText);
                     setSlideCtaLink(sl.ctaLink);
+                    setSlideLayoutMode(cfg.layoutMode);
+                    setSlideTheme(cfg.theme);
+                    setSlideShowStorePerks(cfg.showStorePerks);
+                    setSlideCustomTagsText(cfg.customTags.join("، "));
+                    setSlideShowCta(cfg.showCta);
+                    setSlideOpenInNewTab(cfg.openInNewTab);
+                    setSlideClickableImage(cfg.clickableImage);
+                    setSlidePosterTextVisible(cfg.posterTextVisible);
+                    setSlidePosterOverlay(cfg.posterOverlay);
+                    const hasSec = Boolean(
+                      cfg.secondaryCtaText && cfg.secondaryCtaLink
+                    );
+                    setShowSecondaryCta(hasSec);
+                    setSlideSecondaryCtaText(cfg.secondaryCtaText || "");
+                    setSlideSecondaryCtaLink(cfg.secondaryCtaLink || "");
+                    setSlideSecondaryNewTab(Boolean(cfg.secondaryOpenInNewTab));
                     window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
                   className="rounded-lg bg-[#FFF1F3] p-1.5 text-blue-600 cursor-pointer"
@@ -700,6 +1263,488 @@ export default function HomeBuilderPanel({
             </div>
           ))}
         </div>
+      </div>
+
+      {/* بخش جدید: مدیریت صفحات اختصاصی (خبر، معرفی کانال، کمپین و نظرسنجی) */}
+      <div
+        id="campaign-pages-builder"
+        className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#FBDDE5] pb-4">
+          <div className="flex items-center gap-2">
+            <FileText className="h-5 w-5 text-[#EF7FA3]" />
+            <div>
+              <h2 className="text-base font-bold text-[#7A3550]">
+                صفحات اختصاصی (خبر، معرفی کانال بله، کمپین یا نظرسنجی)
+              </h2>
+              <p className="text-[11px] text-[#75646B]">
+                صفحه اختصاصی بسازید و لینک آن را به دکمه‌های اسلایدر یا بنرها
+                وصل کنید (آدرس به صورت <code>/p/نام-صفحه</code> ساخته می‌شود).
+              </p>
+            </div>
+          </div>
+          {editingPageId && (
+            <button
+              type="button"
+              onClick={resetPageForm}
+              className="text-xs font-bold text-rose-600 cursor-pointer"
+            >
+              انصراف از ویرایش
+            </button>
+          )}
+        </div>
+
+        <form
+          onSubmit={handleSavePage}
+          className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] space-y-4 text-xs"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              value={pageTitle}
+              onChange={(e) => setPageTitle(e.target.value)}
+              placeholder="عنوان صفحه * (مثلاً: به کانال بله نرمی‌شاپ بپیوندید)"
+              className="rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5]"
+            />
+            <input
+              type="text"
+              dir="ltr"
+              value={pageSlug}
+              onChange={(e) => setPageSlug(e.target.value)}
+              placeholder="نام آدرس / Slug (اختیاری - مثلاً: bale-channel)"
+              className="rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5] text-left"
+            />
+            <input
+              type="text"
+              value={pageBadge}
+              onChange={(e) => setPageBadge(e.target.value)}
+              placeholder="برچسب (مثلاً: اطلاعیه، کانال بله، نظرسنجی)"
+              className="rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5]"
+            />
+          </div>
+
+          <textarea
+            rows={4}
+            value={pageContent}
+            onChange={(e) => setPageContent(e.target.value)}
+            placeholder="متن کامل صفحه، خبر، توضیحات کمپین یا دلیل عضویت در کانال..."
+            className="w-full rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5]"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <textarea
+              rows={3}
+              value={pageHighlightsText}
+              onChange={(e) => setPageHighlightsText(e.target.value)}
+              placeholder="نکات یا مزایا (اختیاری - هر نکته در یک خط جدید)&#10;مثلاً: اطلاع سریع از شارژ مدل‌های جدید&#10;کد تخفیف اختصاصی اعضای کانال"
+              className="w-full rounded-xl bg-white px-3.5 py-2.5 border border-[#FBDDE5]"
+            />
+
+            <div className="rounded-xl bg-white p-3 border border-[#FBDDE5] flex flex-col justify-between gap-2">
+              <p className="font-bold text-[#7A3550] text-[11px]">
+                تصویر بنر بالای صفحه (اختیاری):
+              </p>
+              <div className="flex items-center gap-3">
+                {pageCoverImage && (
+                  <div className="relative h-14 w-24 shrink-0">
+                    <img
+                      src={pageCoverImage}
+                      alt="کاور صفحه"
+                      className="h-full w-full rounded-xl object-cover border border-[#FBDDE5]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPageCoverImage("")}
+                      className="absolute -top-1.5 -right-1.5 rounded-full bg-rose-500 p-0.5 text-white cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                )}
+                <label className="inline-flex items-center gap-1.5 rounded-xl bg-[#FBDDE5] px-3.5 py-2 font-bold text-[#7A3550] cursor-pointer">
+                  <Upload className="h-4 w-4" />
+                  <span>
+                    {uploadingPageImg
+                      ? "در حال آپلود..."
+                      : pageCoverImage
+                      ? "تغییر تصویر"
+                      : "آپلود تصویر صفحه"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setUploadingPageImg(true);
+                      const url = await uploadImage(f);
+                      if (url) setPageCoverImage(url);
+                      setUploadingPageImg(false);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* دکمه‌های صفحه */}
+          <div className="rounded-xl bg-white p-3.5 border border-[#FBDDE5] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-[#7A3550]">
+                دکمه‌های اقدام در صفحه (اختیاری):
+              </span>
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPageButtons((prev) => [
+                      ...prev,
+                      {
+                        label: "عضویت در کانال بله نرمی‌شاپ",
+                        url: `https://ble.ir/${STORE_CONFIG.baleChannelHandle}`,
+                        style: "bale",
+                        newTab: true,
+                      },
+                    ])
+                  }
+                  className="rounded-lg bg-[#E8FAF4] px-2.5 py-1 font-bold text-[#0FA978] border border-[#0FA978]/30 cursor-pointer"
+                >
+                  + دکمه کانال بله
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPageButtons((prev) => [
+                      ...prev,
+                      {
+                        label: "عضویت در تلگرام نرمی‌شاپ",
+                        url: `https://t.me/${STORE_CONFIG.telegramHandle}`,
+                        style: "telegram",
+                        newTab: true,
+                      },
+                    ])
+                  }
+                  className="rounded-lg bg-[#EFF8FE] px-2.5 py-1 font-bold text-[#229ED9] border border-[#229ED9]/30 cursor-pointer"
+                >
+                  + دکمه تلگرام
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPageButtons((prev) => [
+                      ...prev,
+                      {
+                        label: "مشاهده محصولات فروشگاه",
+                        url: "/products",
+                        style: "rose",
+                        newTab: false,
+                      },
+                    ])
+                  }
+                  className="rounded-lg bg-[#FFF1F3] px-2.5 py-1 font-bold text-[#7A3550] border border-[#FBDDE5] cursor-pointer"
+                >
+                  + دکمه محصولات / دلخواه
+                </button>
+              </div>
+            </div>
+
+            {pageButtons.map((btn, bIdx) => (
+              <div
+                key={bIdx}
+                className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center rounded-xl bg-[#FFF9F9] p-2.5 border border-[#FBDDE5]"
+              >
+                <input
+                  type="text"
+                  value={btn.label}
+                  onChange={(e) =>
+                    setPageButtons((prev) =>
+                      prev.map((item, i) =>
+                        i === bIdx ? { ...item, label: e.target.value } : item
+                      )
+                    )
+                  }
+                  placeholder="متن دکمه"
+                  className="sm:col-span-4 rounded-lg bg-white px-2.5 py-1.5 border border-[#FBDDE5]"
+                />
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={btn.url}
+                  onChange={(e) =>
+                    setPageButtons((prev) =>
+                      prev.map((item, i) =>
+                        i === bIdx ? { ...item, url: e.target.value } : item
+                      )
+                    )
+                  }
+                  placeholder="https://... یا /products"
+                  className="sm:col-span-4 rounded-lg bg-white px-2.5 py-1.5 border border-[#FBDDE5] text-left"
+                />
+                <select
+                  value={btn.style || "rose"}
+                  onChange={(e) =>
+                    setPageButtons((prev) =>
+                      prev.map((item, i) =>
+                        i === bIdx
+                          ? {
+                              ...item,
+                              style: e.target.value as CampaignButton["style"],
+                            }
+                          : item
+                      )
+                    )
+                  }
+                  className="sm:col-span-2 rounded-lg bg-white px-2 py-1.5 border border-[#FBDDE5]"
+                >
+                  <option value="rose">صورتی</option>
+                  <option value="bale">سبز بله</option>
+                  <option value="telegram">آبی تلگرام</option>
+                  <option value="instagram">اینستاگرام</option>
+                  <option value="outline">ساده</option>
+                </select>
+                <div className="sm:col-span-2 flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1 text-[10px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(btn.newTab)}
+                      onChange={(e) =>
+                        setPageButtons((prev) =>
+                          prev.map((item, i) =>
+                            i === bIdx
+                              ? { ...item, newTab: e.target.checked }
+                              : item
+                          )
+                        )
+                      }
+                      className="accent-[#EF7FA3]"
+                    />
+                    <span>تب جدید</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPageButtons((prev) => prev.filter((_, i) => i !== bIdx))
+                    }
+                    className="rounded-lg bg-rose-50 p-1 text-rose-500 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* نظرسنجی تعاملی اختیاری */}
+          <div className="rounded-xl bg-white p-3.5 border border-[#FBDDE5] space-y-3">
+            <label className="inline-flex items-center gap-2 font-bold text-[#7A3550] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={hasPagePoll}
+                onChange={(e) => setHasPagePoll(e.target.checked)}
+                className="accent-[#EF7FA3]"
+              />
+              <BarChart3 className="h-4 w-4 text-[#EF7FA3]" />
+              <span>افزودن نظرسنجی تعاملی به این صفحه</span>
+            </label>
+
+            {hasPagePoll && (
+              <div className="space-y-2.5 pt-1">
+                <input
+                  type="text"
+                  value={pagePollQuestion}
+                  onChange={(e) => setPagePollQuestion(e.target.value)}
+                  placeholder="سوال نظرسنجی * (مثلاً: دوست دارید مدل بعدی چه رنگی شارژ شود؟)"
+                  className="w-full rounded-xl bg-[#FFF9F9] px-3.5 py-2 border border-[#FBDDE5]"
+                />
+                <div className="space-y-2">
+                  {pagePollOptions.map((opt, oIdx) => (
+                    <div key={opt.id} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={opt.label}
+                        onChange={(e) =>
+                          setPagePollOptions((prev) =>
+                            prev.map((item, i) =>
+                              i === oIdx
+                                ? { ...item, label: e.target.value }
+                                : item
+                            )
+                          )
+                        }
+                        placeholder={`گزینه ${toPersianDigits(oIdx + 1)}`}
+                        className="flex-1 rounded-lg bg-[#FFF9F9] px-3 py-1.5 border border-[#FBDDE5]"
+                      />
+                      <span className="text-[11px] text-[#75646B] shrink-0">
+                        {toPersianDigits(opt.votes)} رای
+                      </span>
+                      {pagePollOptions.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPagePollOptions((prev) =>
+                              prev.filter((_, i) => i !== oIdx)
+                            )
+                          }
+                          className="rounded-lg bg-rose-50 p-1 text-rose-500 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPagePollOptions((prev) => [
+                        ...prev,
+                        {
+                          id: `opt-${Date.now().toString().slice(-4)}`,
+                          label: "",
+                          votes: 0,
+                        },
+                      ])
+                    }
+                    className="rounded-lg bg-[#FFF1F3] px-3 py-1 text-[11px] font-bold text-[#7A3550] border border-[#FBDDE5] cursor-pointer"
+                  >
+                    + افزودن گزینه نظرسنجی
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <details className="rounded-xl bg-white/80 p-3 border border-[#FBDDE5]">
+            <summary className="text-[11px] font-bold text-[#7A3550] cursor-pointer select-none">
+              تنظیمات سئو صفحه (اختیاری)
+            </summary>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2.5">
+              <input
+                type="text"
+                value={pageMetaTitle}
+                onChange={(e) => setPageMetaTitle(e.target.value)}
+                placeholder="Meta Title سئو (اختیاری)"
+                className="rounded-xl bg-white px-3 py-2 border border-[#FBDDE5]"
+              />
+              <input
+                type="text"
+                value={pageMetaDescription}
+                onChange={(e) => setPageMetaDescription(e.target.value)}
+                placeholder="Meta Description سئو (اختیاری)"
+                className="rounded-xl bg-white px-3 py-2 border border-[#FBDDE5]"
+              />
+            </div>
+          </details>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="rounded-xl bg-[#EF7FA3] px-5 py-2.5 font-bold text-white cursor-pointer"
+            >
+              {editingPageId
+                ? "ذخیره ویرایش صفحه ✅"
+                : "+ ساخت و انتشار صفحه اختصاصی"}
+            </button>
+          </div>
+        </form>
+
+        {pages.length > 0 && (
+          <div className="space-y-2">
+            {pages.map((p) => {
+              const pVotes = parsePollOptions(p.pollOptions).reduce(
+                (s, o) => s + o.votes,
+                0
+              );
+              return (
+                <div
+                  key={p.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 border text-xs ${
+                    p.isActive
+                      ? "bg-white border-[#FBDDE5]"
+                      : "bg-gray-50 border-gray-200 opacity-70"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-[#7A3550]">
+                        {p.title}
+                      </span>
+                      {p.badge && (
+                        <span className="rounded-full bg-[#FFF1F3] px-2 py-0.5 text-[10px] font-bold text-[#7A3550]">
+                          {p.badge}
+                        </span>
+                      )}
+                      {p.pollQuestion && (
+                        <span className="rounded-full bg-[#E8FAF4] px-2 py-0.5 text-[10px] font-bold text-[#0FA978]">
+                          نظرسنجی ({toPersianDigits(pVotes)} رای)
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#75646B] mt-0.5" dir="ltr">
+                      /p/{p.slug}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSlideCtaLink(`/p/${p.slug}`);
+                        setSlideOpenInNewTab(false);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        showToast("لینک صفحه روی فرم اسلایدر قرار گرفت ⬆️");
+                      }}
+                      className="rounded-lg bg-[#FBDDE5] px-2.5 py-1.5 text-[11px] font-bold text-[#7A3550] cursor-pointer"
+                    >
+                      اتصال به اسلایدر
+                    </button>
+                    <a
+                      href={`/p/${encodeURIComponent(p.slug)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg bg-[#FFF1F3] p-1.5 text-[#7A3550]"
+                      title="مشاهده صفحه در سایت"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePage(p)}
+                      className={`rounded-lg p-1.5 cursor-pointer ${
+                        p.isActive
+                          ? "bg-[#E3F4E8] text-[#2E8B57]"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                      title={p.isActive ? "مخفی کردن" : "انتشار"}
+                    >
+                      {p.isActive ? (
+                        <Eye className="h-3.5 w-3.5" />
+                      ) : (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStartEditPage(p)}
+                      className="rounded-lg bg-[#FFF1F3] p-1.5 text-blue-600 cursor-pointer"
+                      title="ویرایش"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePage(p.id)}
+                      className="rounded-lg bg-[#FFF1F3] p-1.5 text-rose-500 cursor-pointer"
+                      title="حذف"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* بخش ۲: چیدمان بخش‌های صفحه اصلی و پوسترها */}

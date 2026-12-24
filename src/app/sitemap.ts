@@ -35,12 +35,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const [categories, products] = await Promise.all([
+    const [categories, products, campaignPages] = await Promise.all([
       prisma.category.findMany({ select: { slug: true } }),
       prisma.product.findMany({
         select: { slug: true, createdAt: true },
         orderBy: { createdAt: "desc" },
       }),
+      prisma.campaignPage
+        .findMany({
+          where: { isActive: true },
+          select: { slug: true, updatedAt: true },
+          orderBy: { updatedAt: "desc" },
+        })
+        .catch(() => []),
     ]);
 
     const categoryEntries: MetadataRoute.Sitemap = categories.map((cat) => ({
@@ -57,7 +64,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.85,
     }));
 
-    return [...staticEntries, ...categoryEntries, ...productEntries];
+    const pageEntries: MetadataRoute.Sitemap = campaignPages.map((pg) => ({
+      url: `${baseUrl}/p/${encodeURIComponent(pg.slug)}`,
+      lastModified: pg.updatedAt,
+      changeFrequency: "weekly",
+      priority: 0.7,
+    }));
+
+    return [...staticEntries, ...categoryEntries, ...productEntries, ...pageEntries];
   } catch {
     return staticEntries;
   }

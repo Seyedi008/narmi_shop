@@ -25,6 +25,12 @@ export async function GET(req: Request) {
             image: settings?.heroImage || def.heroImage,
             ctaText: "مشاهده و خرید کلکسیون",
             ctaLink: "/products",
+            config: JSON.stringify({
+              layoutMode: "split",
+              theme: "rose",
+              showStorePerks: true,
+              showCta: true,
+            }),
             order: 0,
             isActive: true,
           },
@@ -83,8 +89,16 @@ export async function POST(req: Request) {
     }
 
     if (body.entity === "slide") {
-      const { badge, title, subtitle, image, ctaText, ctaLink, isActive } =
-        body;
+      const {
+        badge,
+        title,
+        subtitle,
+        image,
+        ctaText,
+        ctaLink,
+        config,
+        isActive,
+      } = body;
       if (!title?.trim() || !image?.trim()) {
         return NextResponse.json(
           { error: "عنوان و تصویر اسلاید الزامی است" },
@@ -96,6 +110,12 @@ export async function POST(req: Request) {
         _max: { order: true },
       });
       const nextOrder = (maxOrder._max.order ?? -1) + 1;
+      const configStr =
+        config !== undefined
+          ? typeof config === "string"
+            ? config
+            : JSON.stringify(config || {})
+          : "{}";
 
       const created = await prisma.heroSlide.create({
         data: {
@@ -103,8 +123,9 @@ export async function POST(req: Request) {
           title: String(title).trim(),
           subtitle: subtitle?.trim() || null,
           image: String(image).trim(),
-          ctaText: ctaText?.trim() || "مشاهده و خرید",
+          ctaText: ctaText !== undefined ? String(ctaText).trim() : "مشاهده بیشتر",
           ctaLink: ctaLink?.trim() || "/products",
+          config: configStr,
           order: nextOrder,
           isActive: isActive !== undefined ? Boolean(isActive) : true,
         },
@@ -203,14 +224,30 @@ export async function PATCH(req: Request) {
     }
 
     if (body.entity === "slide") {
-      const { id, badge, title, subtitle, image, ctaText, ctaLink, isActive } =
-        body;
+      const {
+        id,
+        badge,
+        title,
+        subtitle,
+        image,
+        ctaText,
+        ctaLink,
+        config,
+        isActive,
+      } = body;
       if (!id) {
         return NextResponse.json(
           { error: "شناسه اسلاید الزامی است" },
           { status: 400 }
         );
       }
+
+      const configStr =
+        config !== undefined
+          ? typeof config === "string"
+            ? config
+            : JSON.stringify(config || {})
+          : undefined;
 
       const updated = await prisma.heroSlide.update({
         where: { id },
@@ -222,11 +259,12 @@ export async function PATCH(req: Request) {
             : {}),
           ...(image !== undefined ? { image: String(image).trim() } : {}),
           ...(ctaText !== undefined
-            ? { ctaText: String(ctaText).trim() || "مشاهده و خرید" }
+            ? { ctaText: String(ctaText).trim() }
             : {}),
           ...(ctaLink !== undefined
             ? { ctaLink: String(ctaLink).trim() || "/products" }
             : {}),
+          ...(configStr !== undefined ? { config: configStr } : {}),
           ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}),
         },
       });

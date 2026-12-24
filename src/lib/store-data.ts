@@ -188,6 +188,12 @@ export async function getStoreCatalogServer(): Promise<{
             image: settings.heroImage,
             ctaText: "مشاهده و خرید کلکسیون",
             ctaLink: "/products",
+            config: JSON.stringify({
+              layoutMode: "split",
+              theme: "rose",
+              showStorePerks: true,
+              showCta: true,
+            }),
             order: 0,
             isActive: true,
           },

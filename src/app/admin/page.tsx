@@ -1286,6 +1286,7 @@ export default function AdminPage() {
           {activeTab === "home" && (
             <HomeBuilderPanel
               categories={categories}
+              products={productList}
               showToast={showToast}
             />
           )}
