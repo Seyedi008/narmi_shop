@@ -390,7 +390,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       {toastMsg && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] rounded-2xl bg-[#7A3550] px-5 py-3 text-xs font-bold text-white shadow-2xl border border-[#FBDDE5]/40 whitespace-nowrap animate-narmi-toast">
+        <div className="fixed bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-[100] rounded-2xl bg-[#7A3550] px-5 py-3 text-xs font-bold text-white shadow-2xl border border-[#FBDDE5]/40 whitespace-nowrap animate-narmi-toast">
           {toastMsg}
         </div>
       )}

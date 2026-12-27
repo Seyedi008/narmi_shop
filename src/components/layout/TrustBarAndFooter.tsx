@@ -80,7 +80,7 @@ export function Footer() {
   }, []);
 
   return (
-    <footer className="mt-16 border-t border-[#FBDDE5] bg-[#FFF9F9] pt-12 pb-8 text-[#5A4A50]">
+    <footer className="mt-16 border-t border-[#FBDDE5] bg-[#FFF9F9] pt-12 pb-24 lg:pb-8 text-[#5A4A50]">
       <div className="mx-auto w-[94%] max-w-[1440px]">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
           {/* ستون ۱: معرفی برند */}
@@ -166,10 +166,10 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link
-                  href="/size-guide"
+                  href="/products"
                   className="hover:text-[#EF7FA3] transition-colors"
                 >
-                  راهنمای انتخاب سایز
+                  همه محصولات
                 </Link>
               </li>
               <li>
@@ -191,7 +191,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/size-guide#support"
+                  href="/about#support"
                   className="hover:text-[#EF7FA3] transition-colors"
                 >
                   تماس با پشتیبانی

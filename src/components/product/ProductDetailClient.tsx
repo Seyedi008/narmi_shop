@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Star,
   Check,
-  Ruler,
   ShoppingBag,
   Heart,
   Truck,
@@ -58,7 +57,6 @@ export default function ProductDetailClient({
   const [selectedModelName, setSelectedModelName] = useState(defaultModel);
   const [selectedSize, setSelectedSize] = useState(defaultSize);
   const [activeTab, setActiveTab] = useState<"desc" | "reviews" | "qa">("desc");
-  const [isSizeModalOpen, setIsSizeModalOpen] = useState(false);
   const [sizeError, setSizeError] = useState(false);
 
   // نظرات واقعی
@@ -487,14 +485,6 @@ export default function ProductDetailClient({
                   <span className="text-xs font-bold text-[#7A3550]">
                     انتخاب سایز:
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsSizeModalOpen(true)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#EF7FA3] hover:text-[#D9648A] cursor-pointer"
-                  >
-                    <Ruler className="h-3.5 w-3.5" />
-                    <span>راهنمای سایز</span>
-                  </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -937,72 +927,6 @@ export default function ProductDetailClient({
               alt="بزرگ‌نمایی عکس مشتری"
               className="max-h-[85vh] max-w-[90vw] rounded-2xl shadow-2xl"
             />
-          </div>
-        )}
-
-        {isSizeModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div
-              onClick={() => setIsSizeModalOpen(false)}
-              className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs"
-            />
-            <div className="relative z-10 w-full max-w-lg rounded-[24px] bg-[#FFF9F9] p-6 shadow-2xl border border-[#FBDDE5]">
-              <div className="flex items-center justify-between border-b border-[#FBDDE5] pb-3">
-                <h3 className="text-lg font-bold text-[#7A3550]">
-                  جدول راهنمای سایز (بر حسب سانتی‌متر)
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsSizeModalOpen(false)}
-                  className="rounded-xl bg-[#FFF1F3] p-1.5 text-[#7A3550] cursor-pointer"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-center text-xs">
-                  <thead className="bg-[#FBDDE5] text-[#7A3550]">
-                    <tr>
-                      <th className="p-2.5 rounded-r-xl">سایز</th>
-                      <th className="p-2.5">دور سینه</th>
-                      <th className="p-2.5">دور کمر</th>
-                      <th className="p-2.5">دور باسن</th>
-                      <th className="p-2.5 rounded-l-xl">قد لباس</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#FBDDE5]">
-                    <tr>
-                      <td className="p-2.5 font-bold">S (۳۶-۳۸)</td>
-                      <td className="p-2.5">۸۴-۸۸</td>
-                      <td className="p-2.5">۶۶-۷۰</td>
-                      <td className="p-2.5">۹۰-۹۴</td>
-                      <td className="p-2.5">۶۲</td>
-                    </tr>
-                    <tr>
-                      <td className="p-2.5 font-bold">M (۴۰-۴۲)</td>
-                      <td className="p-2.5">۹۰-۹۴</td>
-                      <td className="p-2.5">۷۲-۷۶</td>
-                      <td className="p-2.5">۹۶-۱۰۰</td>
-                      <td className="p-2.5">۶۴</td>
-                    </tr>
-                    <tr>
-                      <td className="p-2.5 font-bold">L (۴۴-۴۶)</td>
-                      <td className="p-2.5">۹۶-۱۰۰</td>
-                      <td className="p-2.5">۷۸-۸۲</td>
-                      <td className="p-2.5">۱۰۲-۱۰۶</td>
-                      <td className="p-2.5">۶۶</td>
-                    </tr>
-                    <tr>
-                      <td className="p-2.5 font-bold">XL (۴۸-۵۰)</td>
-                      <td className="p-2.5">۱۰۲-۱۰۶</td>
-                      <td className="p-2.5">۸۴-۸۸</td>
-                      <td className="p-2.5">۱۰۸-۱۱۲</td>
-                      <td className="p-2.5">۶۸</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
           </div>
         )}
       </main>

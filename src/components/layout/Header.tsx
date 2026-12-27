@@ -2,15 +2,19 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Search,
   Heart,
   ShoppingBag,
-  Menu,
   X,
   ChevronDown,
   User,
   Sparkles,
+  Home,
+  LayoutGrid,
+  Info,
+  Phone,
 } from "lucide-react";
 import {
   InstagramIcon,
@@ -34,13 +38,14 @@ interface AuthUser {
 }
 
 export default function Header() {
-  const { totalCount, wishlist, openCart } = useCart();
+  const pathname = usePathname();
+  const { totalCount, wishlist, openCart, isOpen: isCartOpen } = useCart();
 
   const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [showAuthBanner, setShowAuthBanner] = useState(true);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [isCatAccordionOpen, setIsCatAccordionOpen] = useState(true);
+  const [isCategorySheetOpen, setIsCategorySheetOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [isDesktopCatOpen, setIsDesktopCatOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -74,7 +79,8 @@ export default function Header() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsDrawerOpen(false);
+        setIsCategorySheetOpen(false);
+        setIsMobileSearchOpen(false);
         setIsDesktopCatOpen(false);
         setIsSearchOpen(false);
       }
@@ -235,13 +241,6 @@ export default function Header() {
             </div>
 
             <Link
-              href="/size-guide"
-              className="transition-colors hover:text-[#EF7FA3]"
-            >
-              راهنمای سایز
-            </Link>
-
-            <Link
               href="/about"
               className="transition-colors hover:text-[#EF7FA3]"
             >
@@ -327,22 +326,44 @@ export default function Header() {
               )}
             </div>
 
-            {/* دکمه واضح ورود / ثبت‌نام یا نام کاربر */}
+            {/* دکمه‌های جستجو و ورود دسکتاپ + دسترسی سریع موبایل */}
+            <button
+              type="button"
+              onClick={() => {
+                ensureProductsLoaded();
+                setIsMobileSearchOpen((prev) => !prev);
+              }}
+              aria-label="جستجو در محصولات"
+              className="flex xl:hidden h-10 items-center gap-1.5 rounded-xl bg-[#FFF1F3] px-3 text-xs font-bold text-[#7A3550] border border-[#FBDDE5] hover:bg-[#FBDDE5]/60 transition-colors cursor-pointer"
+            >
+              <Search className="h-4 w-4 text-[#EF7FA3]" />
+              <span className="sm:inline">جستجو</span>
+            </button>
+
+            <Link
+              href="/about"
+              aria-label="درباره ما و پشتیبانی"
+              className="flex lg:hidden h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550] border border-[#FBDDE5] hover:bg-[#FBDDE5]/60 transition-colors"
+            >
+              <Info className="h-4 w-4 text-[#EF7FA3]" />
+            </Link>
+
+            {/* دکمه واضح ورود / ثبت‌نام یا نام کاربر در دسکتاپ */}
             <Link
               href="/account"
               title={user ? "حساب کاربری من" : "ورود / ثبت‌نام"}
-              className="group relative hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#FBDDE5] bg-[#FFF1F3] px-3 py-2 text-xs font-bold text-[#7A3550] hover:bg-[#FBDDE5] transition-colors whitespace-nowrap"
+              className="group relative hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-[#FBDDE5] bg-[#FFF1F3] px-3 py-2 text-xs font-bold text-[#7A3550] hover:bg-[#FBDDE5] transition-colors whitespace-nowrap"
             >
               <User className="h-4 w-4 text-[#EF7FA3]" />
               <span>{user ? `سلام، ${firstName}` : "ورود / ثبت‌نام"}</span>
             </Link>
 
-            {/* علاقه‌مندی‌ها */}
+            {/* علاقه‌مندی‌ها (دسکتاپ - در موبایل داخل نوار پایین است) */}
             <Link
               href="/account?section=wishlist"
               title="علاقه‌مندی‌ها"
               aria-label="علاقه‌مندی‌ها"
-              className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
+              className="group relative hidden lg:flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors"
             >
               <Heart className="h-5 w-5" />
               {wishlist.length > 0 && (
@@ -355,13 +376,13 @@ export default function Header() {
               </span>
             </Link>
 
-            {/* سبد خرید */}
+            {/* سبد خرید (دسکتاپ - در موبایل داخل نوار پایین است) */}
             <button
               type="button"
               onClick={openCart}
               title="سبد خرید"
               aria-label="سبد خرید"
-              className="group relative flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors cursor-pointer"
+              className="group relative hidden lg:flex h-10 w-10 items-center justify-center rounded-xl text-[#7A3550] hover:bg-[#FBDDE5]/60 transition-colors cursor-pointer"
             >
               <ShoppingBag className="h-5 w-5" />
               <span className="absolute top-1 right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EF7FA3] px-1 text-xs font-bold text-white">
@@ -371,177 +392,312 @@ export default function Header() {
                 سبد خرید
               </span>
             </button>
-
-            {/* دکمه منوی موبایل */}
-            <button
-              type="button"
-              onClick={() => setIsDrawerOpen(true)}
-              title="منو"
-              aria-label="باز کردن منو"
-              className="flex lg:hidden h-10 items-center gap-1.5 rounded-xl bg-[#FBDDE5]/70 px-3 text-sm font-semibold text-[#7A3550] hover:bg-[#FBDDE5] transition-colors cursor-pointer"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
           </div>
         </div>
+
+        {/* نوار جستجوی زنده موبایل زیر هدر */}
+        {isMobileSearchOpen && (
+          <div className="xl:hidden border-t border-[#FBDDE5] bg-[#FFF9F9] px-4 py-3 animate-narmi-pop">
+            <form action="/products" className="relative flex items-center gap-2">
+              <div className="flex flex-1 items-center rounded-xl bg-[#FFF1F3] px-3 py-2.5 border border-[#FBDDE5] focus-within:border-[#EF7FA3]">
+                <input
+                  type="text"
+                  name="q"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    ensureProductsLoaded();
+                    setSearchQuery(e.target.value);
+                  }}
+                  placeholder="نام لباس یا مدل را بنویسید..."
+                  autoFocus
+                  autoComplete="off"
+                  className="w-full bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="جستجو"
+                  className="text-[#EF7FA3] cursor-pointer"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileSearchOpen(false)}
+                aria-label="بستن جستجو"
+                className="rounded-xl bg-[#FFF1F3] p-2.5 text-[#7A3550] border border-[#FBDDE5] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </form>
+
+            {trimmedQuery.length >= 2 && (
+              <div className="mt-2.5 rounded-2xl bg-white p-2 border border-[#FBDDE5] space-y-1 max-h-64 overflow-y-auto shadow-md">
+                {liveResults.length === 0 ? (
+                  <p className="p-2.5 text-center text-xs text-[#75646B]">
+                    محصولی با این عبارت پیدا نشد 🌸
+                  </p>
+                ) : (
+                  <>
+                    {liveResults.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/product/${item.slug}`}
+                        onClick={() => setIsMobileSearchOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl p-2 hover:bg-[#FFF1F3]"
+                      >
+                        <img
+                          src={item.images[0] || "/images/logo.png"}
+                          alt={item.title}
+                          className="h-10 w-9 rounded-lg object-cover shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-[#7A3550] truncate">
+                            {item.title}
+                          </p>
+                          <p className="text-[11px] text-[#75646B]">
+                            {formatPrice(item.variants[0]?.price || 0)}
+                          </p>
+                        </div>
+                      </Link>
+                    ))}
+                    <Link
+                      href={`/products?q=${encodeURIComponent(searchQuery.trim())}`}
+                      onClick={() => setIsMobileSearchOpen(false)}
+                      className="block rounded-xl bg-[#FBDDE5]/70 py-2 text-center text-xs font-bold text-[#7A3550]"
+                    >
+                      مشاهده همه نتایج
+                    </Link>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
-      {/* منوی کشویی موبایل */}
-      {isDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex">
+      {/* نوار ناوبری پایین موبایل شبیه اپلیکیشن */}
+      <nav
+        aria-label="منوی پایین موبایل"
+        className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-[#FFF9F9]/95 backdrop-blur-md border-t border-[#FBDDE5] shadow-[0_-8px_24px_rgba(122,53,80,0.08)]"
+      >
+        <div className="grid grid-cols-5 h-16 px-1.5 items-center text-[11px]">
+          <Link
+            href="/"
+            onClick={() => setIsCategorySheetOpen(false)}
+            className={`flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 narmi-btn-press ${
+              pathname === "/" && !isCategorySheetOpen && !isCartOpen
+                ? "text-[#EF7FA3] font-bold bg-[#FFF1F3]"
+                : "text-[#75646B] font-semibold"
+            }`}
+          >
+            <Home className="h-5 w-5" />
+            <span>خانه</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsCategorySheetOpen((prev) => !prev)}
+            className={`flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 narmi-btn-press cursor-pointer ${
+              isCategorySheetOpen ||
+              pathname.startsWith("/products") ||
+              pathname.startsWith("/product")
+                ? "text-[#EF7FA3] font-bold bg-[#FFF1F3]"
+                : "text-[#75646B] font-semibold"
+            }`}
+          >
+            <LayoutGrid className="h-5 w-5" />
+            <span>دسته‌بندی</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsCategorySheetOpen(false);
+              openCart();
+            }}
+            className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 narmi-btn-press cursor-pointer ${
+              isCartOpen
+                ? "text-[#EF7FA3] font-bold bg-[#FFF1F3]"
+                : "text-[#75646B] font-semibold"
+            }`}
+          >
+            <div className="relative">
+              <ShoppingBag className="h-5 w-5" />
+              {totalCount > 0 && (
+                <span className="absolute -top-1.5 -left-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#EF7FA3] px-1 text-[10px] font-bold text-white shadow-xs">
+                  {toPersianDigits(totalCount)}
+                </span>
+              )}
+            </div>
+            <span>سبد خرید</span>
+          </button>
+
+          <Link
+            href="/account?section=wishlist"
+            onClick={() => setIsCategorySheetOpen(false)}
+            className="relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 narmi-btn-press text-[#75646B] font-semibold"
+          >
+            <div className="relative">
+              <Heart className="h-5 w-5" />
+              {wishlist.length > 0 && (
+                <span className="absolute -top-1.5 -left-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#7A3550] px-1 text-[10px] font-bold text-white">
+                  {toPersianDigits(wishlist.length)}
+                </span>
+              )}
+            </div>
+            <span>علاقه‌مندی</span>
+          </Link>
+
+          <Link
+            href="/account"
+            onClick={() => setIsCategorySheetOpen(false)}
+            className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 narmi-btn-press ${
+              pathname.startsWith("/account")
+                ? "text-[#EF7FA3] font-bold bg-[#FFF1F3]"
+                : "text-[#75646B] font-semibold"
+            }`}
+          >
+            <div className="relative">
+              <User className="h-5 w-5" />
+              {user && (
+                <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#2E8B57] ring-2 ring-[#FFF9F9]" />
+              )}
+            </div>
+            <span className="truncate max-w-[60px]">
+              {user ? firstName : "حساب من"}
+            </span>
+          </Link>
+        </div>
+      </nav>
+
+      {/* شیت پایینی دسته‌بندی‌ها و منو در موبایل (جایگزین همبرگر منو) */}
+      {isCategorySheetOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            onClick={() => setIsDrawerOpen(false)}
+            onClick={() => setIsCategorySheetOpen(false)}
             className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs animate-narmi-fade"
           />
 
-          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between bg-[#FFF9F9] p-5 shadow-2xl overflow-y-auto animate-narmi-drawer-right">
-            <div>
-              <div className="flex items-center justify-between border-b border-[#FBDDE5] pb-4">
-                <span className="text-lg font-bold text-[#7A3550]">
-                  منوی نرمی‌شاپ
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsDrawerOpen(false)}
-                  aria-label="بستن منو"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550]"
-                >
-                  <X className="h-5 w-5" />
+          <div className="fixed inset-x-0 bottom-0 z-10 max-h-[84vh] overflow-y-auto rounded-t-[28px] bg-[#FFF9F9] border-t border-[#FBDDE5] p-5 pb-8 shadow-2xl animate-narmi-sheet-up space-y-5">
+            <div className="mx-auto h-1.5 w-12 rounded-full bg-[#FBDDE5]" />
+
+            <div className="flex items-center justify-between">
+              <span className="text-base font-bold text-[#7A3550]">
+                دسته‌بندی‌ها و دسترسی سریع
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsCategorySheetOpen(false)}
+                aria-label="بستن"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#7A3550] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form action="/products">
+              <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2.5 border border-[#FBDDE5]">
+                <input
+                  type="text"
+                  name="q"
+                  placeholder="جستجو در محصولات نرمی‌شاپ..."
+                  className="w-full bg-transparent text-xs text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
+                />
+                <button type="submit" aria-label="جستجو" className="text-[#EF7FA3]">
+                  <Search className="h-4 w-4" />
                 </button>
               </div>
+            </form>
 
-              <form action="/products" className="mt-4">
-                <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2.5 border border-[#FBDDE5]">
-                  <input
-                    type="text"
-                    name="q"
-                    placeholder="جستجو در محصولات..."
-                    className="w-full bg-transparent text-sm text-[#5A4A50] placeholder:text-[#75646B] focus:outline-none"
-                  />
-                  <Search className="h-4 w-4 text-[#7A3550]" />
-                </div>
-              </form>
-
-              <ul className="mt-5 space-y-2 text-[15px] font-semibold">
-                <li>
-                  <Link
-                    href="/"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="block rounded-xl px-3 py-2.5 hover:bg-[#FFF1F3] text-[#5A4A50]"
-                  >
-                    خانه
-                  </Link>
-                </li>
-
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setIsCatAccordionOpen(!isCatAccordionOpen)}
-                    className="flex w-full items-center justify-between rounded-xl bg-[#FFF1F3] px-3 py-2.5 text-[#7A3550]"
-                  >
-                    <span>دسته‌بندی محصولات</span>
-                    <ChevronDown
-                      className={`h-4 w-4 transition-transform ${
-                        isCatAccordionOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-                  {isCatAccordionOpen && (
-                    <ul className="mt-1.5 space-y-1 pr-4 border-r-2 border-[#FBDDE5]">
-                      <li>
-                        <Link
-                          href="/products"
-                          onClick={() => setIsDrawerOpen(false)}
-                          className="block rounded-lg px-3 py-2 text-sm font-bold text-[#7A3550]"
-                        >
-                          همه محصولات
-                        </Link>
-                      </li>
-                      {categories.map((cat) => (
-                        <li key={cat.id}>
-                          <Link
-                            href={`/products?category=${cat.slug}`}
-                            onClick={() => setIsDrawerOpen(false)}
-                            className="block rounded-lg px-3 py-2 text-sm font-normal text-[#5A4A50]"
-                          >
-                            {cat.name}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-
-                <li>
-                  <Link
-                    href="/size-guide"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="block rounded-xl px-3 py-2.5 hover:bg-[#FFF1F3] text-[#5A4A50]"
-                  >
-                    راهنمای سایز
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/about"
-                    onClick={() => setIsDrawerOpen(false)}
-                    className="block rounded-xl px-3 py-2.5 hover:bg-[#FFF1F3] text-[#5A4A50]"
-                  >
-                    درباره ما و قوانین
-                  </Link>
-                </li>
-              </ul>
-            </div>
-
-            <div className="mt-6 border-t border-[#FBDDE5] pt-4 space-y-3">
+            <div className="space-y-2.5">
               <Link
-                href="/account"
-                onClick={() => setIsDrawerOpen(false)}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#EF7FA3] py-3 text-sm font-bold text-white shadow-narmi"
+                href="/products"
+                onClick={() => setIsCategorySheetOpen(false)}
+                className="flex items-center justify-between rounded-2xl bg-[#EF7FA3] px-4 py-3 text-xs font-bold text-white shadow-narmi narmi-btn-press"
               >
-                <User className="h-4 w-4" />
-                <span>{user ? `حساب من (${firstName})` : "ورود / ثبت‌نام"}</span>
+                <span>مشاهده همه محصولات کلکسیون</span>
+                <Sparkles className="h-4 w-4" />
               </Link>
 
-              <div className="flex items-center justify-between text-xs text-[#5A4A50] pt-1">
-                <a
-                  href={`tel:${STORE_CONFIG.supportPhoneTel}`}
-                  className="font-semibold hover:text-[#EF7FA3]"
-                >
-                  پشتیبانی: {STORE_CONFIG.supportPhone}
-                </a>
-                <div className="flex items-center gap-2">
-                  <a
-                    href={`https://t.me/${STORE_CONFIG.telegramHandle}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="تلگرام نرمی‌شاپ"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EFF8FE] text-[#229ED9]"
+              <div className="grid grid-cols-2 gap-2.5">
+                {categories.map((cat) => (
+                  <Link
+                    key={cat.id}
+                    href={`/products?category=${cat.slug}`}
+                    onClick={() => setIsCategorySheetOpen(false)}
+                    className="flex items-center gap-2.5 rounded-2xl bg-white p-2.5 border border-[#FBDDE5] hover:border-[#EF7FA3] narmi-btn-press"
                   >
-                    <TelegramIcon className="h-4 w-4" />
-                  </a>
-                  <a
-                    href={`https://ble.ir/${STORE_CONFIG.baleChannelHandle}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="کانال بله نرمی‌شاپ"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E8FAF4] text-[#0FA978]"
-                  >
-                    <BaleIcon className="h-4 w-4" />
-                  </a>
-                  <a
-                    href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="اینستاگرام نرمی‌شاپ"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBDDE5] text-[#E1306C]"
-                  >
-                    <InstagramIcon className="h-4 w-4" />
-                  </a>
-                </div>
+                    <img
+                      src={cat.image || "/images/logo.png"}
+                      alt={cat.name}
+                      className="h-10 w-10 rounded-xl object-cover shrink-0 bg-[#FFF1F3]"
+                    />
+                    <span className="text-xs font-bold text-[#7A3550] line-clamp-2">
+                      {cat.name}
+                    </span>
+                  </Link>
+                ))}
               </div>
             </div>
-          </aside>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#FBDDE5] text-xs font-bold">
+              <Link
+                href="/about"
+                onClick={() => setIsCategorySheetOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FFF1F3] py-2.5 text-[#7A3550] border border-[#FBDDE5]"
+              >
+                <Info className="h-4 w-4 text-[#EF7FA3]" />
+                <span>درباره ما و قوانین</span>
+              </Link>
+              <Link
+                href="/about#support"
+                onClick={() => setIsCategorySheetOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FFF1F3] py-2.5 text-[#7A3550] border border-[#FBDDE5]"
+              >
+                <Phone className="h-4 w-4 text-[#EF7FA3]" />
+                <span>پشتیبانی سایت</span>
+              </Link>
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-[#5A4A50] pt-1">
+              <a
+                href={`tel:${STORE_CONFIG.supportPhoneTel}`}
+                className="font-semibold hover:text-[#EF7FA3]"
+              >
+                پشتیبانی: {STORE_CONFIG.supportPhone}
+              </a>
+              <div className="flex items-center gap-2">
+                <a
+                  href={`https://t.me/${STORE_CONFIG.telegramHandle}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="تلگرام نرمی‌شاپ"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EFF8FE] text-[#229ED9]"
+                >
+                  <TelegramIcon className="h-4 w-4" />
+                </a>
+                <a
+                  href={`https://ble.ir/${STORE_CONFIG.baleChannelHandle}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="کانال بله نرمی‌شاپ"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E8FAF4] text-[#0FA978]"
+                >
+                  <BaleIcon className="h-4 w-4" />
+                </a>
+                <a
+                  href={`https://instagram.com/${STORE_CONFIG.instagramHandle}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="اینستاگرام نرمی‌شاپ"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FBDDE5] text-[#E1306C]"
+                >
+                  <InstagramIcon className="h-4 w-4" />
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </>
