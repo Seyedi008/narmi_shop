@@ -6,7 +6,6 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
-  Tag,
   Star,
   CheckCircle2,
   ExternalLink,
@@ -14,6 +13,7 @@ import {
 import Header from "@/components/layout/Header";
 import { TrustBar, Footer } from "@/components/layout/TrustBarAndFooter";
 import ProductCard from "@/components/product/ProductCard";
+import ProductShowcaseCarousel from "@/components/product/ProductShowcaseCarousel";
 import { CategoryItem, ProductItem } from "@/data/mockData";
 import { StoreSettingsData, ProductReviewPublic } from "@/lib/store-data";
 import {
@@ -282,49 +282,17 @@ export default function HomeClient({
               (v) => v.originalPrice && v.originalPrice > v.price && v.stock > 0
             )
           )
-          .slice(0, limit);
+          .slice(0, Math.max(limit, 8));
         if (list.length === 0) return null;
         return (
-          <section
+          <ProductShowcaseCarousel
             key={section.id}
-            className="mx-auto w-[94%] max-w-[1440px] mt-14"
-          >
-            <div className="rounded-[24px] bg-gradient-to-l from-[#FFF9F9] to-[#FBDDE5]/60 p-4 sm:p-8 border border-[#FBDDE5] shadow-narmi">
-              <div className="mb-6 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EF7FA3] text-white shadow-narmi">
-                    <Tag className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-bold text-[#7A3550]">
-                      {section.title}
-                    </h2>
-                    {section.subtitle && (
-                      <p className="text-xs text-[#75646B] mt-0.5">
-                        {section.subtitle}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Link
-                  href="/products?sort=discount"
-                  className="inline-flex items-center gap-1 text-sm font-semibold text-[#EF7FA3] hover:text-[#D9648A] shrink-0"
-                >
-                  <span>مشاهده همه</span>
-                  <ChevronLeft className="h-4 w-4" />
-                </Link>
-              </div>
-              <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
-                {list.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    onAddToCart={addToCart}
-                  />
-                ))}
-              </div>
-            </div>
-          </section>
+            title={section.title}
+            subtitle={section.subtitle}
+            products={list}
+            viewAllHref="/products?sort=discount"
+            onAddToCart={addToCart}
+          />
         );
       }
 
@@ -334,42 +302,17 @@ export default function HomeClient({
             (a, b) =>
               b.rating * 10 + b.reviewCount - (a.rating * 10 + a.reviewCount)
           )
-          .slice(0, limit);
+          .slice(0, Math.max(limit, 8));
         if (list.length === 0) return null;
         return (
-          <section
+          <ProductShowcaseCarousel
             key={section.id}
-            className="mx-auto w-[94%] max-w-[1440px] mt-14"
-          >
-            <div className="mb-6 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-[#7A3550]">
-                  {section.title}
-                </h2>
-                {section.subtitle && (
-                  <p className="text-xs text-[#75646B] mt-1">
-                    {section.subtitle}
-                  </p>
-                )}
-              </div>
-              <Link
-                href="/products"
-                className="inline-flex items-center gap-1 text-sm font-semibold text-[#EF7FA3] hover:text-[#D9648A] shrink-0"
-              >
-                <span>مشاهده همه</span>
-                <ChevronLeft className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
-              {list.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  onAddToCart={addToCart}
-                />
-              ))}
-            </div>
-          </section>
+            title={section.title}
+            subtitle={section.subtitle}
+            products={list}
+            viewAllHref="/products?sort=popular"
+            onAddToCart={addToCart}
+          />
         );
       }
 

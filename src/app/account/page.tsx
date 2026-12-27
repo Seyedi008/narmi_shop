@@ -124,6 +124,8 @@ function AccountContent() {
 
   const [authTab, setAuthTab] = useState<"login" | "register">(initialTab);
   const [showPassword, setShowPassword] = useState(false);
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showRegPasswordConfirm, setShowRegPasswordConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [loginIdentifier, setLoginIdentifier] = useState("");
@@ -1301,22 +1303,58 @@ function AccountContent() {
                 className="w-full bg-transparent text-xs focus:outline-none text-left"
               />
             </div>
-            <input
-              type={showPassword ? "text" : "password"}
-              dir="ltr"
-              value={regPassword}
-              onChange={(e) => setRegPassword(e.target.value)}
-              placeholder="رمز عبور (حداقل ۶ کاراکتر)"
-              className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] text-left"
-            />
-            <input
-              type={showPassword ? "text" : "password"}
-              dir="ltr"
-              value={regPasswordConfirm}
-              onChange={(e) => setRegPasswordConfirm(e.target.value)}
-              placeholder="تکرار رمز عبور"
-              className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 text-xs border border-[#FBDDE5] text-left"
-            />
+            <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5]">
+              <Lock className="h-4 w-4 text-[#7A3550] ml-2 shrink-0" />
+              <input
+                type={showRegPassword ? "text" : "password"}
+                dir="ltr"
+                value={regPassword}
+                onChange={(e) => setRegPassword(e.target.value)}
+                placeholder="رمز عبور (حداقل ۶ کاراکتر)"
+                className="w-full bg-transparent text-xs focus:outline-none text-right"
+              />
+              <button
+                type="button"
+                onClick={() => setShowRegPassword((p) => !p)}
+                aria-label={
+                  showRegPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"
+                }
+                className="text-[#75646B] hover:text-[#7A3550] mr-2 shrink-0 cursor-pointer"
+              >
+                {showRegPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5]">
+              <Lock className="h-4 w-4 text-[#7A3550] ml-2 shrink-0" />
+              <input
+                type={showRegPasswordConfirm ? "text" : "password"}
+                dir="ltr"
+                value={regPasswordConfirm}
+                onChange={(e) => setRegPasswordConfirm(e.target.value)}
+                placeholder="تکرار رمز عبور"
+                className="w-full bg-transparent text-xs focus:outline-none text-right"
+              />
+              <button
+                type="button"
+                onClick={() => setShowRegPasswordConfirm((p) => !p)}
+                aria-label={
+                  showRegPasswordConfirm
+                    ? "مخفی کردن تکرار رمز عبور"
+                    : "نمایش تکرار رمز عبور"
+                }
+                className="text-[#75646B] hover:text-[#7A3550] mr-2 shrink-0 cursor-pointer"
+              >
+                {showRegPasswordConfirm ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
             <button
               type="submit"
               disabled={submitting}
