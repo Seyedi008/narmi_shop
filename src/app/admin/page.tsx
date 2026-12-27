@@ -10,7 +10,6 @@ import {
   Plus,
   Save,
   ExternalLink,
-  Truck,
   Upload,
   Trash2,
   FolderPlus,
@@ -31,12 +30,14 @@ import {
   Search,
   CheckCircle2,
   X,
-  BarChart3,
   LayoutTemplate,
+  Boxes,
 } from "lucide-react";
 import HomeBuilderPanel from "@/components/admin/HomeBuilderPanel";
+import AdminDashboard from "@/components/admin/AdminDashboard";
+import AdminOrdersPanel from "@/components/admin/AdminOrdersPanel";
+import AdminInventoryPanel from "@/components/admin/AdminInventoryPanel";
 import {
-  CATEGORIES,
   STORE_CONFIG,
   ProductItem,
   CategoryItem,
@@ -64,21 +65,6 @@ const createDefaultModel = (): ModelFormItem => ({
   stock: "10",
 });
 
-const STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  registered: {
-    label: "ثبت اولیه سفارش",
-    color: "bg-amber-100 text-amber-800",
-  },
-  preparing: { label: "درحال بسته بندی", color: "bg-blue-100 text-blue-800" },
-  shipped: { label: "تحویل به پست", color: "bg-purple-100 text-purple-800" },
-  delivered: {
-    label: "تحویل مشتری داده شد",
-    color: "bg-[#E3F4E8] text-[#2E8B57]",
-  },
-  cancelled: { label: "لغو شده", color: "bg-rose-100 text-rose-700" },
-  returned: { label: "مرجوع شده", color: "bg-orange-100 text-orange-800" },
-};
-
 const TICKET_TYPE_LABELS: Record<string, { label: string; color: string }> = {
   contact: { label: "پشتیبانی / تماس", color: "bg-blue-100 text-blue-800" },
   bug: { label: "گزارش خطا", color: "bg-rose-100 text-rose-700" },
@@ -95,16 +81,23 @@ export default function AdminPage() {
 
   const [activeTab, setActiveTab] = useState<
     | "dashboard"
-    | "home"
+    | "orders"
+    | "inventory"
     | "products"
+    | "home"
     | "coupons"
     | "reviews"
-    | "tickets"
-    | "faqs"
-    | "orders"
     | "users"
+    | "support"
     | "settings"
   >("dashboard");
+  const [productSubTab, setProductSubTab] = useState<
+    "list" | "form" | "categories"
+  >("list");
+  const [supportSubTab, setSupportSubTab] = useState<"tickets" | "faqs">(
+    "tickets"
+  );
+  const [openManualSaleOnOrders, setOpenManualSaleOnOrders] = useState(false);
 
   // دسته‌بندی‌ها
   const [categories, setCategories] = useState<
@@ -177,10 +170,6 @@ export default function AdminPage() {
 
   // سفارش‌ها و تنظیمات
   const [orders, setOrders] = useState<any[]>([]);
-  const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
-  const [isDeletingOrders, setIsDeletingOrders] = useState(false);
-  const [orderSearch, setOrderSearch] = useState("");
-  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [printingOrder, setPrintingOrder] = useState<any | null>(null);
   const [freeShipping, setFreeShipping] = useState(
     STORE_CONFIG.freeShippingThreshold
@@ -546,6 +535,7 @@ export default function AdminPage() {
       loadedModels.length > 0 ? loadedModels : [createDefaultModel()]
     );
     setExtraImages(prod.images.slice(uniqueModelNames.length));
+    setProductSubTab("form");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -598,6 +588,7 @@ export default function AdminPage() {
     if (res.ok) {
       resetProductForm();
       await loadAdminData();
+      setProductSubTab("list");
       showToast(isEditing ? "محصول ویرایش شد ✅" : "محصول ثبت شد ✨");
     } else {
       const data = await res.json().catch(() => null);
@@ -811,88 +802,7 @@ export default function AdminPage() {
     }
   };
 
-  // --- سفارش و تنظیمات ---
-  const handleUpdateOrder = async (
-    orderId: string,
-    field: "status" | "trackingCode",
-    value: string
-  ) => {
-    const res = await fetch("/api/orders", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: orderId, [field]: value }),
-    });
-    if (res.ok) {
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, [field]: value } : o))
-      );
-      showToast("تغییرات سفارش ذخیره شد ✅");
-    } else {
-      const data = await res.json().catch(() => null);
-      showToast(data?.error || "خطا در به‌روزرسانی سفارش");
-      await loadAdminData();
-    }
-  };
-
-  const handleDeleteOrder = async (order: any) => {
-    const shouldRestore =
-      order.status === "registered" || order.status === "preparing";
-    const msg = shouldRestore
-      ? `آیا از حذف کامل سفارش «${order.orderNumber}» از دیتابیس مطمئن هستید؟\n(موجودی کالاهای این سفارش به انبار برگردانده می‌شود)`
-      : `آیا از حذف کامل سفارش «${order.orderNumber}» از دیتابیس مطمئن هستید؟\nاین عملیات قابل بازگشت نیست.`;
-
-    if (!window.confirm(msg)) return;
-
-    setIsDeletingOrders(true);
-    try {
-      const res = await fetch(
-        `/api/orders?id=${order.id}&restoreStock=${shouldRestore ? "1" : "0"}`,
-        { method: "DELETE" }
-      );
-      if (res.ok) {
-        setSelectedOrderIds((prev) => prev.filter((id) => id !== order.id));
-        await loadAdminData();
-        showToast("سفارش به‌طور کامل از دیتابیس حذف شد 🗑️");
-      } else {
-        const data = await res.json().catch(() => null);
-        showToast(data?.error || "خطا در حذف سفارش");
-      }
-    } finally {
-      setIsDeletingOrders(false);
-    }
-  };
-
-  const handleBulkDeleteOrders = async () => {
-    if (selectedOrderIds.length === 0) return;
-    if (
-      !window.confirm(
-        `آیا از حذف کامل ${toPersianDigits(
-          selectedOrderIds.length
-        )} سفارش انتخاب‌شده از دیتابیس مطمئن هستید؟\nموجودی سفارش‌های «ثبت اولیه» و «درحال بسته‌بندی» به انبار برگردانده می‌شود.`
-      )
-    ) {
-      return;
-    }
-
-    setIsDeletingOrders(true);
-    try {
-      const res = await fetch("/api/orders", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids: selectedOrderIds, restoreStock: true }),
-      });
-      if (res.ok) {
-        setSelectedOrderIds([]);
-        await loadAdminData();
-        showToast("سفارش‌های انتخاب‌شده از دیتابیس حذف شدند 🗑️");
-      } else {
-        const data = await res.json().catch(() => null);
-        showToast(data?.error || "خطا در حذف گروهی سفارش‌ها");
-      }
-    } finally {
-      setIsDeletingOrders(false);
-    }
-  };
+  // --- تنظیمات و بنر ---
 
   const handleHeroImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -976,9 +886,16 @@ export default function AdminPage() {
     );
   }
 
-  const totalSales = orders
-    .filter((o) => o.status !== "cancelled" && o.status !== "returned")
-    .reduce((sum, o) => sum + o.total, 0);
+  const pendingOrdersCount = orders.filter(
+    (o) => o.status === "registered" || o.status === "preparing"
+  ).length;
+  const pendingFeedbackCount =
+    reviews.filter((r) => !r.isApproved).length +
+    questions.filter((q) => !q.answer).length;
+  const lowOrOutStockCount = productList.reduce(
+    (acc, p) => acc + p.variants.filter((v) => v.stock <= 5).length,
+    0
+  );
 
   return (
     <div className="min-h-screen bg-[#FFF1F3] text-[#5A4A50] print:bg-white">
@@ -1024,263 +941,271 @@ export default function AdminPage() {
         }`}
       >
         <aside className="lg:col-span-3">
-          <nav className="rounded-[24px] bg-[#FFF9F9] p-4 shadow-narmi border border-[#FBDDE5] space-y-1.5 text-sm font-bold">
-            <button
-              type="button"
-              onClick={() => setActiveTab("dashboard")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "dashboard"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <LayoutDashboard className="h-5 w-5" />
-              <span>داشبورد</span>
-            </button>
+          <nav className="rounded-[24px] bg-[#FFF9F9] p-4 shadow-narmi border border-[#FBDDE5] space-y-4 text-xs font-bold">
+            <div className="space-y-1">
+              <p className="px-3 text-[10px] font-bold text-[#75646B] uppercase">
+                مدیریت فروشگاه
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("dashboard")}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "dashboard"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <LayoutDashboard className="h-4 w-4 shrink-0" />
+                <span>داشبورد و گزارشات</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("home")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "home"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <LayoutTemplate className="h-5 w-5" />
-              <span>مدیریت صفحه اصلی</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("orders")}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "orders"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <ShoppingBag className="h-4 w-4 shrink-0" />
+                  <span>سفارش‌ها و فروش دستی</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] ${
+                    activeTab === "orders"
+                      ? "bg-white/25 text-white"
+                      : pendingOrdersCount > 0
+                      ? "bg-blue-100 text-blue-800"
+                      : "bg-[#FFF1F3] text-[#75646B]"
+                  }`}
+                >
+                  {toPersianDigits(orders.length)}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("products")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "products"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <Package className="h-5 w-5" />
-              <span>محصولات و دسته‌بندی‌ها</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("inventory")}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "inventory"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Boxes className="h-4 w-4 shrink-0" />
+                  <span>انبار و موجودی</span>
+                </span>
+                {lowOrOutStockCount > 0 && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] ${
+                      activeTab === "inventory"
+                        ? "bg-white/25 text-white"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {toPersianDigits(lowOrOutStockCount)}
+                  </span>
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("coupons")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "coupons"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <Percent className="h-5 w-5" />
-              <span>کدهای تخفیف ({toPersianDigits(coupons.length)})</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("products")}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "products"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Package className="h-4 w-4 shrink-0" />
+                  <span>محصولات و دسته‌ها</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] ${
+                    activeTab === "products"
+                      ? "bg-white/25 text-white"
+                      : "bg-[#FFF1F3] text-[#75646B]"
+                  }`}
+                >
+                  {toPersianDigits(productList.length)}
+                </span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("reviews")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "reviews"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <MessageSquare className="h-5 w-5" />
-              <span>
-                نظرات و پرسش‌ها (
-                {toPersianDigits(reviews.length + questions.length)})
-              </span>
-            </button>
+            <div className="space-y-1 border-t border-[#FBDDE5] pt-3">
+              <p className="px-3 text-[10px] font-bold text-[#75646B]">
+                ویترین و بازاریابی
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("home")}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "home"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <LayoutTemplate className="h-4 w-4 shrink-0" />
+                <span>چیدمان صفحه اصلی و صفحات</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("tickets")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "tickets"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <Bug className="h-5 w-5" />
-              <span>
-                پشتیبانی و خطاها ({toPersianDigits(tickets.length)})
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("coupons")}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "coupons"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Percent className="h-4 w-4 shrink-0" />
+                  <span>کدهای تخفیف</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] ${
+                    activeTab === "coupons"
+                      ? "bg-white/25 text-white"
+                      : "bg-[#FFF1F3] text-[#75646B]"
+                  }`}
+                >
+                  {toPersianDigits(coupons.length)}
+                </span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("faqs")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "faqs"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <HelpCircle className="h-5 w-5" />
-              <span>پرسش‌های متداول ({toPersianDigits(faqs.length)})</span>
-            </button>
+            <div className="space-y-1 border-t border-[#FBDDE5] pt-3">
+              <p className="px-3 text-[10px] font-bold text-[#75646B]">
+                مشتریان و تنظیمات
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("reviews")}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "reviews"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <MessageSquare className="h-4 w-4 shrink-0" />
+                  <span>نظرات و پرسش‌ها</span>
+                </span>
+                {pendingFeedbackCount > 0 && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] ${
+                      activeTab === "reviews"
+                        ? "bg-white/25 text-white"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {toPersianDigits(pendingFeedbackCount)}
+                  </span>
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("orders")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "orders"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <ShoppingBag className="h-5 w-5" />
-              <span>سفارش‌ها ({toPersianDigits(orders.length)})</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("users")}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "users"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Users className="h-4 w-4 shrink-0" />
+                  <span>مشتریان</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] ${
+                    activeTab === "users"
+                      ? "bg-white/25 text-white"
+                      : "bg-[#FFF1F3] text-[#75646B]"
+                  }`}
+                >
+                  {toPersianDigits(users.length)}
+                </span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("users")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "users"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <Users className="h-5 w-5" />
-              <span>کاربران ({toPersianDigits(users.length)})</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("support")}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "support"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Bug className="h-4 w-4 shrink-0" />
+                  <span>پشتیبانی و سوالات متداول</span>
+                </span>
+                {tickets.length > 0 && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] ${
+                      activeTab === "support"
+                        ? "bg-white/25 text-white"
+                        : "bg-[#FFF1F3] text-[#75646B]"
+                    }`}
+                  >
+                    {toPersianDigits(tickets.length)}
+                  </span>
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("settings")}
-              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 cursor-pointer ${
-                activeTab === "settings"
-                  ? "bg-[#EF7FA3] text-white"
-                  : "text-[#5A4A50] hover:bg-[#FFF1F3]"
-              }`}
-            >
-              <Settings className="h-5 w-5" />
-              <span>تنظیمات و بنرها</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("settings")}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "settings"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <Settings className="h-4 w-4 shrink-0" />
+                <span>تنظیمات فروشگاه</span>
+              </button>
+            </div>
           </nav>
         </aside>
 
         <main className="lg:col-span-9 space-y-6">
           {/* داشبورد */}
-          {activeTab === "dashboard" && (() => {
-            const pendingReviewsCount = reviews.filter((r) => !r.isApproved).length;
-            const days = Array.from({ length: 7 }).map((_, i) => {
-              const d = new Date();
-              d.setDate(d.getDate() - (6 - i));
-              const key = d.toISOString().slice(0, 10);
-              const label = new Intl.DateTimeFormat("fa-IR", {
-                month: "short",
-                day: "numeric",
-              }).format(d);
-              const daySales = orders
-                .filter(
-                  (o) =>
-                    o.status !== "cancelled" &&
-                    o.status !== "returned" &&
-                    String(o.createdAt).slice(0, 10) === key
-                )
-                .reduce((s, o) => s + o.total, 0);
-              return { key, label, daySales };
-            });
-            const maxDaySale = Math.max(1, ...days.map((d) => d.daySales));
+          {activeTab === "dashboard" && (
+            <AdminDashboard
+              orders={orders}
+              products={productList}
+              users={users}
+              reviews={reviews}
+              questions={questions}
+              onNavigateTab={(tab) => {
+                if (tab === "products") setProductSubTab("form");
+                setActiveTab(tab as typeof activeTab);
+              }}
+              onOpenManualSale={() => {
+                setOpenManualSaleOnOrders(true);
+                setActiveTab("orders");
+              }}
+              onJumpToPendingReviews={() => {
+                setReviewFilter("pending");
+                setActiveTab("reviews");
+              }}
+            />
+          )}
 
-            return (
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                    <p className="text-xs text-[#75646B]">فروش کل</p>
-                    <p className="mt-2 text-xl font-bold text-[#7A3550]">
-                      {formatPrice(totalSales)}
-                    </p>
-                  </div>
-                  <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                    <p className="text-xs text-[#75646B]">کل سفارش‌ها</p>
-                    <p className="mt-2 text-2xl font-bold text-[#7A3550]">
-                      {toPersianDigits(orders.length)}
-                    </p>
-                  </div>
-                  <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                    <p className="text-xs text-[#75646B]">کاربران عضو</p>
-                    <p className="mt-2 text-2xl font-bold text-[#7A3550]">
-                      {toPersianDigits(users.length)}
-                    </p>
-                  </div>
-                  <div className="rounded-[20px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5]">
-                    <p className="text-xs text-[#75646B]">
-                      نظرات (در انتظار تایید: {toPersianDigits(pendingReviewsCount)})
-                    </p>
-                    <p className="mt-2 text-2xl font-bold text-[#7A3550]">
-                      {toPersianDigits(reviews.length)}
-                    </p>
-                  </div>
-                </div>
-
-                {pendingReviewsCount > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 p-4 border border-amber-200 text-xs text-amber-800">
-                    <span className="font-bold">
-                      {toPersianDigits(pendingReviewsCount)} نظر جدید در انتظار تایید
-                      شماست.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setReviewFilter("pending");
-                        setActiveTab("reviews");
-                      }}
-                      className="rounded-xl bg-amber-600 px-3 py-1.5 font-bold text-white cursor-pointer"
-                    >
-                      بررسی نظرات
-                    </button>
-                  </div>
-                )}
-
-                <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#7A3550]">
-                    <BarChart3 className="h-5 w-5 text-[#EF7FA3]" />
-                    <span>آمار فروش ۷ روز اخیر</span>
-                  </div>
-                  <div className="grid grid-cols-7 gap-2 items-end h-44 pt-4">
-                    {days.map((d) => {
-                      const heightPct = Math.max(
-                        6,
-                        Math.round((d.daySales / maxDaySale) * 100)
-                      );
-                      return (
-                        <div
-                          key={d.key}
-                          className="flex flex-col items-center justify-end h-full gap-1.5"
-                        >
-                          <span className="text-[10px] font-bold text-[#7A3550] text-center">
-                            {d.daySales > 0
-                              ? toPersianDigits(
-                                  Math.round(d.daySales / 1000).toLocaleString(
-                                    "en-US"
-                                  )
-                                ) + "ه"
-                              : "۰"}
-                          </span>
-                          <div className="w-full max-w-[36px] flex-1 flex items-end">
-                            <div
-                              style={{ height: `${heightPct}%` }}
-                              className={`w-full rounded-t-xl transition-all ${
-                                d.daySales > 0 ? "bg-[#EF7FA3]" : "bg-[#FBDDE5]"
-                              }`}
-                              title={formatPrice(d.daySales)}
-                            />
-                          </div>
-                          <span className="text-[10px] text-[#75646B] text-center truncate w-full">
-                            {d.label}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
+          {/* انبار و موجودی */}
+          {activeTab === "inventory" && (
+            <AdminInventoryPanel
+              products={productList}
+              onRefresh={loadAdminData}
+              showToast={showToast}
+            />
+          )}
 
           {/* مدیریت صفحه اصلی */}
           {activeTab === "home" && (
@@ -1291,9 +1216,49 @@ export default function AdminPage() {
             />
           )}
 
-          {/* محصولات و دسته‌بندی‌ها */}
+          {/* محصولات و دسته‌بندی‌ها با زیرتب منظم */}
           {activeTab === "products" && (
-            <div className="space-y-6">
+            <div className="space-y-5">
+              <div className="rounded-[20px] bg-[#FFF9F9] p-2.5 shadow-narmi border border-[#FBDDE5] flex flex-wrap items-center gap-2 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setProductSubTab("list")}
+                  className={`rounded-xl px-4 py-2.5 cursor-pointer transition-colors ${
+                    productSubTab === "list"
+                      ? "bg-[#EF7FA3] text-white"
+                      : "text-[#7A3550] hover:bg-[#FFF1F3]"
+                  }`}
+                >
+                  لیست محصولات ({toPersianDigits(productList.length)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (productSubTab !== "form") resetProductForm();
+                    setProductSubTab("form");
+                  }}
+                  className={`rounded-xl px-4 py-2.5 cursor-pointer transition-colors ${
+                    productSubTab === "form"
+                      ? "bg-[#EF7FA3] text-white"
+                      : "text-[#7A3550] hover:bg-[#FFF1F3]"
+                  }`}
+                >
+                  {editingProductId ? "ویرایش محصول" : "+ افزودن محصول جدید"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProductSubTab("categories")}
+                  className={`rounded-xl px-4 py-2.5 cursor-pointer transition-colors ${
+                    productSubTab === "categories"
+                      ? "bg-[#EF7FA3] text-white"
+                      : "text-[#7A3550] hover:bg-[#FFF1F3]"
+                  }`}
+                >
+                  مدیریت دسته‌بندی‌ها ({toPersianDigits(categories.length)})
+                </button>
+              </div>
+
+              {productSubTab === "categories" && (
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-[#7A3550] flex items-center gap-2">
@@ -1440,7 +1405,9 @@ export default function AdminPage() {
                   })}
                 </div>
               </div>
+              )}
 
+              {productSubTab === "form" && (
               <form
                 onSubmit={handleSaveProduct}
                 className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5"
@@ -1915,7 +1882,9 @@ export default function AdminPage() {
                   {editingProductId ? "ذخیره تغییرات ✅" : "ثبت محصول"}
                 </button>
               </form>
+              )}
 
+              {productSubTab === "list" && (
               <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4 overflow-x-auto">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-sm font-bold text-[#7A3550]">
@@ -2029,6 +1998,7 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
+              )}
             </div>
           )}
 
@@ -2442,9 +2412,36 @@ export default function AdminPage() {
             );
           })()}
 
-          {/* تب جدید: پیام‌های پشتیبانی، گزارش خطا و امتیازها */}
-          {activeTab === "tickets" && (
-            <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
+          {/* تب یکپارچه پشتیبانی و سوالات متداول */}
+          {activeTab === "support" && (
+            <div className="space-y-5">
+              <div className="rounded-[20px] bg-[#FFF9F9] p-2.5 shadow-narmi border border-[#FBDDE5] flex flex-wrap items-center gap-2 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setSupportSubTab("tickets")}
+                  className={`rounded-xl px-4 py-2.5 cursor-pointer transition-colors ${
+                    supportSubTab === "tickets"
+                      ? "bg-[#EF7FA3] text-white"
+                      : "text-[#7A3550] hover:bg-[#FFF1F3]"
+                  }`}
+                >
+                  پیام‌های پشتیبانی و خطاها ({toPersianDigits(tickets.length)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSupportSubTab("faqs")}
+                  className={`rounded-xl px-4 py-2.5 cursor-pointer transition-colors ${
+                    supportSubTab === "faqs"
+                      ? "bg-[#EF7FA3] text-white"
+                      : "text-[#7A3550] hover:bg-[#FFF1F3]"
+                  }`}
+                >
+                  پرسش‌های متداول سایت ({toPersianDigits(faqs.length)})
+                </button>
+              </div>
+
+              {supportSubTab === "tickets" && (
+              <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4">
               <h2 className="text-base font-bold text-[#7A3550]">
                 پیام‌های پشتیبانی، گزارش خطا و امتیازها (
                 {toPersianDigits(tickets.length)})
@@ -2507,10 +2504,9 @@ export default function AdminPage() {
                 </div>
               )}
             </div>
-          )}
+              )}
 
-          {/* تب جدید: مدیریت پرسش‌های متداول (FAQ) */}
-          {activeTab === "faqs" && (
+              {supportSubTab === "faqs" && (
             <div className="space-y-6">
               <form
                 onSubmit={handleSaveFaq}
@@ -2617,223 +2613,22 @@ export default function AdminPage() {
                 )}
               </div>
             </div>
-          )}
-
-          {/* سفارش‌ها با جستجو، فیلتر و چاپ فاکتور */}
-          {activeTab === "orders" && (() => {
-            const filteredAdminOrders = orders.filter((ord) => {
-              if (
-                orderStatusFilter !== "all" &&
-                ord.status !== orderStatusFilter
-              ) {
-                return false;
-              }
-              const q = orderSearch.trim().toLowerCase();
-              if (!q) return true;
-              return `${ord.orderNumber} ${ord.customerName} ${ord.phone} ${ord.city} ${ord.province}`
-                .toLowerCase()
-                .includes(q);
-            });
-
-            return (
-            <div className="space-y-4">
-              <div className="rounded-[24px] bg-[#FFF9F9] p-4 shadow-narmi border border-[#FBDDE5] flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] flex-1 min-w-[220px]">
-                  <Search className="h-4 w-4 text-[#75646B] ml-2" />
-                  <input
-                    type="text"
-                    value={orderSearch}
-                    onChange={(e) => setOrderSearch(e.target.value)}
-                    placeholder="جستجو بر اساس کد سفارش، نام مشتری، موبایل یا شهر..."
-                    className="w-full bg-transparent text-xs focus:outline-none"
-                  />
-                </div>
-                <select
-                  value={orderStatusFilter}
-                  onChange={(e) => setOrderStatusFilter(e.target.value)}
-                  className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-bold text-[#7A3550] border border-[#FBDDE5]"
-                >
-                  <option value="all">همه وضعیت‌ها</option>
-                  <option value="registered">ثبت اولیه سفارش</option>
-                  <option value="preparing">درحال بسته بندی</option>
-                  <option value="shipped">تحویل به پست</option>
-                  <option value="delivered">تحویل مشتری داده شد</option>
-                  <option value="cancelled">لغو شده</option>
-                  <option value="returned">مرجوع شده</option>
-                </select>
-                {filteredAdminOrders.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const filteredIds = filteredAdminOrders.map((o) => o.id);
-                        const allSelected = filteredIds.every((id) =>
-                          selectedOrderIds.includes(id)
-                        );
-                        setSelectedOrderIds(allSelected ? [] : filteredIds);
-                      }}
-                      className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-bold text-[#7A3550] border border-[#FBDDE5] hover:bg-[#FBDDE5] transition-colors cursor-pointer"
-                    >
-                      {filteredAdminOrders.every((o) =>
-                        selectedOrderIds.includes(o.id)
-                      )
-                        ? "لغو انتخاب همه"
-                        : `انتخاب همه (${toPersianDigits(
-                            filteredAdminOrders.length
-                          )})`}
-                    </button>
-                    {selectedOrderIds.length > 0 && (
-                      <button
-                        type="button"
-                        disabled={isDeletingOrders}
-                        onClick={handleBulkDeleteOrders}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-rose-600 disabled:opacity-60 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>
-                          حذف {toPersianDigits(selectedOrderIds.length)} سفارش
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {filteredAdminOrders.length === 0 ? (
-                <div className="rounded-[24px] bg-[#FFF9F9] p-8 text-center text-xs text-[#75646B] border border-[#FBDDE5]">
-                  سفارشی با این مشخصات یافت نشد.
-                </div>
-              ) : (
-                filteredAdminOrders.map((order) => {
-                  const stMeta = STATUS_LABELS[order.status] || {
-                    label: order.status,
-                    color: "bg-gray-100 text-gray-700",
-                  };
-                  return (
-                    <div
-                      key={order.id}
-                      className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-start gap-3">
-                          <input
-                            type="checkbox"
-                            checked={selectedOrderIds.includes(order.id)}
-                            onChange={(e) => {
-                              setSelectedOrderIds((prev) =>
-                                e.target.checked
-                                  ? [...prev, order.id]
-                                  : prev.filter((id) => id !== order.id)
-                              );
-                            }}
-                            aria-label={`انتخاب سفارش ${order.orderNumber}`}
-                            className="mt-1.5 h-4 w-4 accent-[#EF7FA3] cursor-pointer"
-                          />
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base font-bold text-[#7A3550]">
-                                {order.orderNumber} — {order.customerName}
-                              </h3>
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${stMeta.color}`}
-                              >
-                                {stMeta.label}
-                              </span>
-                            </div>
-                            <p className="text-xs text-[#75646B] mt-1">
-                              {toPersianDigits(order.phone)} |{" "}
-                              {formatPrice(order.total)} |{" "}
-                              {formatPersianDate(order.createdAt)}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => setPrintingOrder(order)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#FBDDE5] px-3 py-2 text-xs font-bold text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white transition-colors cursor-pointer"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                            <span>چاپ فاکتور</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isDeletingOrders}
-                            onClick={() => handleDeleteOrder(order)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-600 border border-rose-200 hover:bg-rose-500 hover:text-white disabled:opacity-60 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            <span>حذف</span>
-                          </button>
-                          <select
-                            value={order.status}
-                            onChange={(e) =>
-                              handleUpdateOrder(
-                                order.id,
-                                "status",
-                                e.target.value
-                              )
-                            }
-                            className="rounded-xl bg-[#FFF1F3] px-3 py-2 text-xs font-bold border border-[#FBDDE5]"
-                          >
-                            <option value="registered">ثبت اولیه سفارش</option>
-                            <option value="preparing">درحال بسته بندی</option>
-                            <option value="shipped">تحویل به پست</option>
-                            <option value="delivered">
-                              تحویل مشتری داده شد
-                            </option>
-                            <option value="cancelled">لغو شده</option>
-                            <option value="returned">مرجوع شده</option>
-                          </select>
-                          <div className="flex items-center gap-1 rounded-xl bg-[#FFF1F3] px-3 py-1.5 border border-[#FBDDE5]">
-                            <Truck className="h-4 w-4 text-[#EF7FA3]" />
-                            <input
-                              type="text"
-                              defaultValue={order.trackingCode || ""}
-                              onBlur={(e) =>
-                                handleUpdateOrder(
-                                  order.id,
-                                  "trackingCode",
-                                  e.target.value
-                                )
-                              }
-                              placeholder="کد رهگیری..."
-                              className="w-28 bg-transparent text-xs focus:outline-none"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rounded-2xl bg-[#FFF1F3] p-3.5 text-xs space-y-2 border border-[#FBDDE5]">
-                        <p className="text-[#5A4A50]">
-                          <strong>آدرس ارسال:</strong> {order.province}،{" "}
-                          {order.city} — {order.address}
-                          {order.postalCode
-                            ? ` | کد پستی: ${toPersianDigits(order.postalCode)}`
-                            : ""}
-                        </p>
-                        {Array.isArray(order.items) && order.items.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {order.items.map((it: any) => (
-                              <span
-                                key={it.id}
-                                className="rounded-xl bg-white px-2.5 py-1 border border-[#FBDDE5] text-[11px] text-[#7A3550]"
-                              >
-                                {it.variant?.product?.title || "محصول"} —{" "}
-                                {it.variant?.colorName} ({it.variant?.size}) ×{" "}
-                                {toPersianDigits(it.quantity)}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
               )}
             </div>
-            );
-          })()}
+          )}
+
+          {/* سفارش‌ها و ثبت فروش دستی */}
+          {activeTab === "orders" && (
+            <AdminOrdersPanel
+              orders={orders}
+              products={productList}
+              onRefresh={loadAdminData}
+              onPrintOrder={setPrintingOrder}
+              showToast={showToast}
+              initialShowManualForm={openManualSaleOnOrders}
+              onManualFormClosed={() => setOpenManualSaleOnOrders(false)}
+            />
+          )}
 
           {/* تب کاربران */}
           {activeTab === "users" && (

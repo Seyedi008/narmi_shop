@@ -454,6 +454,61 @@ export async function PUT(req: Request) {
   }
 }
 
+export async function PATCH(req: Request) {
+  try {
+    if (!(await isAdminAuthenticated())) {
+      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    }
+
+    const body = await req.json();
+
+    if (body?.action === "update_stock") {
+      const updates: Array<{ variantId: string; stock: number }> =
+        Array.isArray(body.updates)
+          ? body.updates
+              .filter(
+                (u: { variantId?: unknown; stock?: unknown }) =>
+                  u && typeof u.variantId === "string"
+              )
+              .map((u: { variantId: string; stock: unknown }) => ({
+                variantId: u.variantId,
+                stock: Math.max(0, Math.floor(Number(u.stock) || 0)),
+              }))
+          : body.variantId
+          ? [
+              {
+                variantId: String(body.variantId),
+                stock: Math.max(0, Math.floor(Number(body.stock) || 0)),
+              },
+            ]
+          : [];
+
+      if (updates.length === 0) {
+        return NextResponse.json(
+          { error: "شناسه مدل/سایز و موجودی الزامی است" },
+          { status: 400 }
+        );
+      }
+
+      await prisma.$transaction(
+        updates.map((u) =>
+          prisma.productVariant.update({
+            where: { id: u.variantId },
+            data: { stock: u.stock },
+          })
+        )
+      );
+
+      return NextResponse.json({ success: true, updatedCount: updates.length });
+    }
+
+    return NextResponse.json({ error: "عملیات نامعتبر است" }, { status: 400 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "خطای سرور";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     if (!(await isAdminAuthenticated())) {

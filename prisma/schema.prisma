@@ -137,6 +137,8 @@ model Order {
   discount       Int         @default(0)
   discountCode   String?
   shippingMethod String      @default("post")
+  channel        String      @default("website") // website, bale, instagram, telegram, phone, in_person
+  adminNote      String?
   total          Int
   status         String      @default("registered") // registered, preparing, shipped, delivered, cancelled, returned
   trackingCode   String?

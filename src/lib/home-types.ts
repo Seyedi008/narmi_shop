@@ -80,8 +80,13 @@ export interface HomeSectionConfig {
   categorySlug?: string;
   layout?: "1" | "2" | "3";
   banners?: PromoBannerItem[];
-  theme?: "rose" | "dark" | "lavender" | "cream";
+  theme?: HeroSlideTheme;
   link?: string;
+  autoplaySec?: number;
+  productIds?: string[];
+  viewAllText?: string;
+  viewAllLink?: string;
+  showViewAll?: boolean;
 }
 
 export type HomeSectionType =
@@ -90,6 +95,7 @@ export type HomeSectionType =
   | "products_discount"
   | "products_popular"
   | "products_category"
+  | "showcase_carousel"
   | "promo_banners"
   | "announcement_strip"
   | "reviews"
@@ -108,8 +114,9 @@ export interface HomeSectionItem {
 export const HOME_SECTION_TYPE_LABELS: Record<string, string> = {
   categories: "دسته‌بندی‌های فروشگاه",
   products_newest: "جدیدترین محصولات",
-  products_discount: "پیشنهادهای شگفت‌انگیز و تخفیف‌دار",
-  products_popular: "محبوب‌ترین / پرفروش‌ترین‌ها",
+  products_discount: "پیشنهادهای شگفت‌انگیز (اسلایدر ویترینی)",
+  products_popular: "محبوب‌ترین‌ها (اسلایدر ویترینی)",
+  showcase_carousel: "اسلایدر ویترینی محصولات (انتخاب دستی / زمان‌دار)",
   products_category: "محصولات یک دسته‌بندی خاص",
   promo_banners: "پوستر / بنر تبلیغاتی (۱، ۲ یا ۳ تایی)",
   announcement_strip: "نوار اطلاع‌رسانی / پیام ویژه",

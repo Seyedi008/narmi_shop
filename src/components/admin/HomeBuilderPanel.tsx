@@ -122,9 +122,16 @@ export default function HomeBuilderPanel({
   const [secCategorySlug, setSecCategorySlug] = useState(
     categories[0]?.slug || ""
   );
-  const [secTheme, setSecTheme] = useState<
-    "rose" | "dark" | "lavender" | "cream"
-  >("rose");
+  const [secTheme, setSecTheme] = useState<HeroSlideTheme>("rose");
+  const [secAutoplaySec, setSecAutoplaySec] = useState("5");
+  const [secSelectionMode, setSecSelectionMode] = useState<"auto" | "manual">(
+    "auto"
+  );
+  const [secProductIds, setSecProductIds] = useState<string[]>([]);
+  const [secProductSearch, setSecProductSearch] = useState("");
+  const [secShowViewAll, setSecShowViewAll] = useState(true);
+  const [secViewAllText, setSecViewAllText] = useState("مشاهده همه");
+  const [secViewAllLink, setSecViewAllLink] = useState("");
   const [secLink, setSecLink] = useState("");
   const [secLayout, setSecLayout] = useState<"1" | "2" | "3">("2");
   const [secBanners, setSecBanners] = useState<PromoBannerItem[]>([
@@ -489,9 +496,16 @@ export default function HomeBuilderPanel({
     setSecType("promo_banners");
     setSecTitle("");
     setSecSubtitle("");
-    setSecLimit("4");
+    setSecLimit("8");
     setSecCategorySlug(categories[0]?.slug || "");
     setSecTheme("rose");
+    setSecAutoplaySec("5");
+    setSecSelectionMode("auto");
+    setSecProductIds([]);
+    setSecProductSearch("");
+    setSecShowViewAll(true);
+    setSecViewAllText("مشاهده همه");
+    setSecViewAllLink("");
     setSecLink("");
     setSecLayout("2");
     setSecBanners([createEmptyBanner(), createEmptyBanner()]);
@@ -503,9 +517,19 @@ export default function HomeBuilderPanel({
     setSecType(sec.type as HomeSectionType);
     setSecTitle(sec.title);
     setSecSubtitle(sec.subtitle || "");
-    setSecLimit(String(cfg.limit || 4));
+    setSecLimit(String(cfg.limit || 8));
     setSecCategorySlug(cfg.categorySlug || categories[0]?.slug || "");
-    setSecTheme(cfg.theme || "rose");
+    setSecTheme((cfg.theme as HeroSlideTheme) || "rose");
+    setSecAutoplaySec(
+      cfg.autoplaySec !== undefined ? String(cfg.autoplaySec) : "5"
+    );
+    const loadedProdIds = Array.isArray(cfg.productIds) ? cfg.productIds : [];
+    setSecSelectionMode(loadedProdIds.length > 0 ? "manual" : "auto");
+    setSecProductIds(loadedProdIds);
+    setSecProductSearch("");
+    setSecShowViewAll(cfg.showViewAll !== false);
+    setSecViewAllText(cfg.viewAllText || "مشاهده همه");
+    setSecViewAllLink(cfg.viewAllLink || "");
     setSecLink(cfg.link || "");
     const layout = cfg.layout || "2";
     setSecLayout(layout);
@@ -517,7 +541,9 @@ export default function HomeBuilderPanel({
         ...(loadedBanners[i] || {}),
       }))
     );
-    window.scrollTo({ top: 380, behavior: "smooth" });
+    document
+      .getElementById("home-sections-builder")
+      ?.scrollIntoView({ behavior: "smooth" });
   };
 
   const handleSaveSection = async (e: React.FormEvent) => {
@@ -527,13 +553,30 @@ export default function HomeBuilderPanel({
       return;
     }
 
-    let config: HomeSectionConfig = {};
-    if (
-      secType === "products_newest" ||
+    const isShowcase =
       secType === "products_discount" ||
       secType === "products_popular" ||
-      secType === "reviews"
-    ) {
+      secType === "showcase_carousel";
+
+    let config: HomeSectionConfig = {};
+    if (isShowcase) {
+      if (secSelectionMode === "manual" && secProductIds.length === 0) {
+        showToast("لطفاً حداقل یک محصول برای نمایش در اسلایدر انتخاب کنید");
+        return;
+      }
+      config = {
+        limit: Math.max(1, Number(secLimit) || 8),
+        theme: secTheme,
+        autoplaySec: Math.max(0, Math.min(30, Number(secAutoplaySec) || 0)),
+        productIds: secSelectionMode === "manual" ? secProductIds : [],
+        showViewAll: secShowViewAll,
+        viewAllText: secViewAllText.trim() || "مشاهده همه",
+        viewAllLink: secViewAllLink.trim() || undefined,
+        ...(secType === "showcase_carousel" && secCategorySlug
+          ? { categorySlug: secCategorySlug }
+          : {}),
+      };
+    } else if (secType === "products_newest" || secType === "reviews") {
       config = { limit: Math.max(1, Number(secLimit) || 4) };
     } else if (secType === "products_category") {
       config = {
@@ -1748,7 +1791,10 @@ export default function HomeBuilderPanel({
       </div>
 
       {/* بخش ۲: چیدمان بخش‌های صفحه اصلی و پوسترها */}
-      <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5">
+      <div
+        id="home-sections-builder"
+        className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#FBDDE5] pb-4">
           <div className="flex items-center gap-2">
             <Layers className="h-5 w-5 text-[#EF7FA3]" />
@@ -1839,8 +1885,6 @@ export default function HomeBuilderPanel({
           </div>
 
           {(secType === "products_newest" ||
-            secType === "products_discount" ||
-            secType === "products_popular" ||
             secType === "products_category" ||
             secType === "reviews") && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1874,6 +1918,235 @@ export default function HomeBuilderPanel({
                   onChange={(e) => setSecLimit(e.target.value)}
                   className="w-full rounded-xl bg-white px-3 py-2.5 border border-[#FBDDE5]"
                 />
+              </div>
+            </div>
+          )}
+
+          {(secType === "products_discount" ||
+            secType === "products_popular" ||
+            secType === "showcase_carousel") && (
+            <div className="rounded-xl bg-white p-3.5 border border-[#FBDDE5] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FBDDE5] pb-2.5">
+                <span className="font-bold text-[#7A3550]">
+                  تنظیمات باکس اسلایدی ویترینی
+                </span>
+                <span className="text-[11px] text-[#75646B]">
+                  انتخاب رنگ باکس، زمان ورق‌خوردن خودکار و محصولات داخل آن
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-[#7A3550] mb-1">
+                    تم رنگی باکس
+                  </label>
+                  <select
+                    value={secTheme}
+                    onChange={(e) =>
+                      setSecTheme(e.target.value as HeroSlideTheme)
+                    }
+                    className="w-full rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5]"
+                  >
+                    <option value="rose">صورتی نرمی‌شاپ</option>
+                    <option value="bale">سبز بله</option>
+                    <option value="telegram">آبی تلگرام</option>
+                    <option value="lavender">یاسی پاستلی</option>
+                    <option value="cream">کرم گرم</option>
+                    <option value="dark">تیره لوکس</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#7A3550] mb-1">
+                    زمان ورق‌خوردن خودکار (ثانیه)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    value={secAutoplaySec}
+                    onChange={(e) => setSecAutoplaySec(e.target.value)}
+                    className="w-full rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5]"
+                  />
+                  <span className="text-[10px] text-[#75646B]">
+                    عدد ۰ = فقط دستی با فلش و کشیدن انگشت
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-[#7A3550] mb-1">
+                    نحوه انتخاب محصولات
+                  </label>
+                  <select
+                    value={secSelectionMode}
+                    onChange={(e) =>
+                      setSecSelectionMode(e.target.value as "auto" | "manual")
+                    }
+                    className="w-full rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5]"
+                  >
+                    <option value="auto">خودکار (تخفیف / محبوب / دسته)</option>
+                    <option value="manual">انتخاب دستی محصولات دلخواه</option>
+                  </select>
+                </div>
+              </div>
+
+              {secSelectionMode === "auto" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {secType === "showcase_carousel" && (
+                    <div>
+                      <label className="block font-bold text-[#7A3550] mb-1">
+                        فیلتر دسته‌بندی (اختیاری)
+                      </label>
+                      <select
+                        value={secCategorySlug}
+                        onChange={(e) => setSecCategorySlug(e.target.value)}
+                        className="w-full rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5]"
+                      >
+                        <option value="">همه دسته‌بندی‌ها</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.slug}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  <div>
+                    <label className="block font-bold text-[#7A3550] mb-1">
+                      حداکثر تعداد محصول در اسلایدر
+                    </label>
+                    <input
+                      type="number"
+                      min={2}
+                      max={20}
+                      value={secLimit}
+                      onChange={(e) => setSecLimit(e.target.value)}
+                      className="w-full rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5]"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-[#FFF9F9] p-3 border border-[#FBDDE5] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-[#7A3550] text-[11px]">
+                      محصولات انتخاب‌شده ({toPersianDigits(secProductIds.length)}):
+                    </span>
+                    <input
+                      type="text"
+                      value={secProductSearch}
+                      onChange={(e) => setSecProductSearch(e.target.value)}
+                      placeholder="جستجوی محصول برای افزودن..."
+                      className="rounded-lg bg-white px-3 py-1.5 border border-[#FBDDE5] text-[11px] w-full sm:w-56"
+                    />
+                  </div>
+
+                  {secProductIds.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {secProductIds.map((pid, pIdx) => {
+                        const pObj = products.find((x) => x.id === pid);
+                        if (!pObj) return null;
+                        return (
+                          <span
+                            key={pid}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-[#FBDDE5] px-2.5 py-1 text-[11px] font-bold text-[#7A3550]"
+                          >
+                            <span>
+                              {toPersianDigits(pIdx + 1)}. {pObj.title}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSecProductIds((prev) =>
+                                  prev.filter((id) => id !== pid)
+                                )
+                              }
+                              className="text-rose-600 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                    {products
+                      .filter((p) =>
+                        !secProductSearch.trim()
+                          ? true
+                          : p.title
+                              .toLowerCase()
+                              .includes(secProductSearch.trim().toLowerCase())
+                      )
+                      .map((p) => {
+                        const checked = secProductIds.includes(p.id);
+                        return (
+                          <label
+                            key={p.id}
+                            className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 border text-[11px] cursor-pointer ${
+                              checked
+                                ? "bg-[#FFF1F3] border-[#EF7FA3] font-bold text-[#7A3550]"
+                                : "bg-white border-[#FBDDE5] text-[#5A4A50]"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSecProductIds((prev) => [...prev, p.id]);
+                                } else {
+                                  setSecProductIds((prev) =>
+                                    prev.filter((id) => id !== p.id)
+                                  );
+                                }
+                              }}
+                              className="accent-[#EF7FA3]"
+                            />
+                            <img
+                              src={p.images[0] || "/images/logo.png"}
+                              alt={p.title}
+                              className="h-7 w-6 rounded object-cover shrink-0"
+                            />
+                            <span className="truncate">{p.title}</span>
+                          </label>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-1 border-t border-[#FBDDE5]">
+                <label className="inline-flex items-center gap-2 font-bold text-[#7A3550] py-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={secShowViewAll}
+                    onChange={(e) => setSecShowViewAll(e.target.checked)}
+                    className="accent-[#EF7FA3]"
+                  />
+                  <span>نمایش دکمه پایین باکس</span>
+                </label>
+
+                {secShowViewAll && (
+                  <>
+                    <input
+                      type="text"
+                      value={secViewAllText}
+                      onChange={(e) => setSecViewAllText(e.target.value)}
+                      placeholder="متن دکمه (مثلاً: مشاهده همه)"
+                      className="rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5]"
+                    />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={secViewAllLink}
+                      onChange={(e) => setSecViewAllLink(e.target.value)}
+                      placeholder="لینک دکمه (اختیاری - پیش‌فرض خودکار)"
+                      className="rounded-xl bg-[#FFF9F9] px-3 py-2 border border-[#FBDDE5] text-left"
+                    />
+                  </>
+                )}
               </div>
             </div>
           )}

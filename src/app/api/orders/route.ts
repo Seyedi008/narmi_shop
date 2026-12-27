@@ -18,6 +18,15 @@ const ALLOWED_ORDER_STATUSES = [
   "returned",
 ] as const;
 
+const CHANNEL_LABELS: Record<string, string> = {
+  website: "سایت",
+  bale: "کانال بله",
+  instagram: "اینستاگرام",
+  telegram: "تلگرام",
+  phone: "تلفنی",
+  in_person: "حضوری",
+};
+
 function calculateShippingCost(
   subtotal: number,
   freeThreshold: number,
@@ -101,6 +110,204 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const body = await req.json();
+
+    // ثبت فروش / سفارش دستی توسط مدیر (مثلاً فروش از بله، اینستاگرام یا حضوری)
+    if (body?.isManualAdminOrder === true) {
+      if (!(await isAdminAuthenticated())) {
+        return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+      }
+
+      const {
+        customerName,
+        phone,
+        province,
+        city,
+        address,
+        postalCode,
+        channel,
+        status,
+        shippingMethod,
+        shippingCost,
+        discount,
+        trackingCode,
+        adminNote,
+        saleDate,
+        items,
+      } = body;
+
+      if (!customerName || !String(customerName).trim()) {
+        return NextResponse.json(
+          { error: "نام خریدار الزامی است" },
+          { status: 400 }
+        );
+      }
+
+      if (!Array.isArray(items) || items.length === 0) {
+        return NextResponse.json(
+          { error: "حداقل یک محصول برای ثبت فروش انتخاب کنید" },
+          { status: 400 }
+        );
+      }
+
+      const safeChannel = Object.prototype.hasOwnProperty.call(
+        CHANNEL_LABELS,
+        String(channel || "")
+      )
+        ? String(channel)
+        : "bale";
+
+      const allowedManualStatuses = [
+        "registered",
+        "preparing",
+        "shipped",
+        "delivered",
+      ];
+      const safeStatus = allowedManualStatuses.includes(String(status))
+        ? String(status)
+        : "delivered";
+
+      const normalizedManualItems = items.map(
+        (it: { variantId?: string; quantity?: number; unitPrice?: number }) => ({
+          variantId: String(it.variantId || ""),
+          quantity: Math.floor(Number(it.quantity) || 0),
+          unitPrice:
+            it.unitPrice !== undefined && Number(it.unitPrice) >= 0
+              ? Math.floor(Number(it.unitPrice))
+              : undefined,
+        })
+      );
+
+      if (
+        normalizedManualItems.some((it) => !it.variantId || it.quantity <= 0)
+      ) {
+        return NextResponse.json(
+          { error: "اطلاعات اقلام فروش نامعتبر است" },
+          { status: 400 }
+        );
+      }
+
+      const manualOrderNumber = `NRM-${Math.floor(100000 + Math.random() * 900000)}`;
+      const parsedDate =
+        saleDate && !Number.isNaN(Date.parse(String(saleDate)))
+          ? new Date(String(saleDate))
+          : undefined;
+
+      const createdManual = await prisma.$transaction(async (tx) => {
+        const variantIds = normalizedManualItems.map((it) => it.variantId);
+        const dbVariants = await tx.productVariant.findMany({
+          where: { id: { in: variantIds } },
+          include: { product: { select: { title: true } } },
+        });
+        const variantMap = new Map(dbVariants.map((v) => [v.id, v]));
+
+        let computedSubtotal = 0;
+        const orderItemsCreate: {
+          variantId: string;
+          quantity: number;
+          unitPrice: number;
+        }[] = [];
+
+        for (const item of normalizedManualItems) {
+          const variant = variantMap.get(item.variantId);
+          if (!variant || variant.colorHex === "__archived__") {
+            throw new Error("مدل انتخاب‌شده یافت نشد یا آرشیو شده است");
+          }
+          if (variant.stock < item.quantity) {
+            throw new Error(
+              `موجودی «${variant.product.title} - ${variant.colorName} (${variant.size})» کافی نیست (موجودی فعلی: ${variant.stock})`
+            );
+          }
+
+          const updatedStock = await tx.productVariant.updateMany({
+            where: { id: variant.id, stock: { gte: item.quantity } },
+            data: { stock: { decrement: item.quantity } },
+          });
+          if (updatedStock.count === 0) {
+            throw new Error(
+              `موجودی «${variant.product.title} - ${variant.colorName}» کافی نیست`
+            );
+          }
+
+          const finalUnitPrice =
+            item.unitPrice !== undefined ? item.unitPrice : variant.price;
+          computedSubtotal += finalUnitPrice * item.quantity;
+          orderItemsCreate.push({
+            variantId: variant.id,
+            quantity: item.quantity,
+            unitPrice: finalUnitPrice,
+          });
+        }
+
+        const safeShippingCost = Math.max(0, Math.floor(Number(shippingCost) || 0));
+        const safeDiscount = Math.max(0, Math.floor(Number(discount) || 0));
+        const computedTotal = Math.max(
+          0,
+          computedSubtotal - safeDiscount + safeShippingCost
+        );
+
+        const cleanPhone = phone?.trim()
+          ? normalizeDigits(String(phone).trim())
+          : "ثبت دستی";
+
+        return tx.order.create({
+          data: {
+            orderNumber: manualOrderNumber,
+            customerName: String(customerName).trim(),
+            phone: cleanPhone,
+            province: province?.trim()
+              ? String(province).trim()
+              : CHANNEL_LABELS[safeChannel],
+            city: city?.trim() ? String(city).trim() : "فروش مستقیم",
+            address: address?.trim()
+              ? String(address).trim()
+              : `ثبت دستی فروش از ${CHANNEL_LABELS[safeChannel]}`,
+            postalCode: postalCode?.trim()
+              ? normalizeDigits(String(postalCode).trim())
+              : null,
+            subtotal: computedSubtotal,
+            shippingCost: safeShippingCost,
+            discount: safeDiscount,
+            discountCode: safeDiscount > 0 ? "MANUAL" : null,
+            shippingMethod:
+              shippingMethod === "tipax" ||
+              shippingMethod === "courier" ||
+              shippingMethod === "in_person"
+                ? String(shippingMethod)
+                : "post",
+            channel: safeChannel,
+            adminNote: adminNote?.trim() ? String(adminNote).trim() : null,
+            total: computedTotal,
+            status: safeStatus,
+            trackingCode: trackingCode?.trim()
+              ? String(trackingCode).trim()
+              : null,
+            ...(parsedDate ? { createdAt: parsedDate } : {}),
+            items: {
+              create: orderItemsCreate,
+            },
+          },
+          include: {
+            items: {
+              include: {
+                variant: {
+                  include: {
+                    product: {
+                      include: {
+                        images: { orderBy: { order: "asc" } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
+      });
+
+      return NextResponse.json(createdManual, { status: 201 });
+    }
+
     const user = await getAuthenticatedUser();
     if (!user) {
       return NextResponse.json(
@@ -109,7 +316,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json();
     const {
       customerName,
       phone,

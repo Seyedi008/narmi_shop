@@ -275,42 +275,65 @@ export default function HomeClient({
         );
       }
 
-      case "products_discount": {
-        const list = products
-          .filter((p) =>
-            p.variants.some(
-              (v) => v.originalPrice && v.originalPrice > v.price && v.stock > 0
-            )
-          )
-          .slice(0, Math.max(limit, 8));
-        if (list.length === 0) return null;
-        return (
-          <ProductShowcaseCarousel
-            key={section.id}
-            title={section.title}
-            subtitle={section.subtitle}
-            products={list}
-            viewAllHref="/products?sort=discount"
-            onAddToCart={addToCart}
-          />
-        );
-      }
+      case "products_discount":
+      case "products_popular":
+      case "showcase_carousel": {
+        const manualIds = Array.isArray(cfg.productIds) ? cfg.productIds : [];
+        let list: ProductItem[] = [];
 
-      case "products_popular": {
-        const list = [...products]
-          .sort(
-            (a, b) =>
-              b.rating * 10 + b.reviewCount - (a.rating * 10 + a.reviewCount)
-          )
-          .slice(0, Math.max(limit, 8));
+        if (manualIds.length > 0) {
+          const byId = new Map(products.map((p) => [p.id, p]));
+          list = manualIds
+            .map((id) => byId.get(id))
+            .filter((p): p is ProductItem => Boolean(p));
+        } else if (section.type === "products_discount") {
+          list = products
+            .filter((p) =>
+              p.variants.some(
+                (v) =>
+                  v.originalPrice && v.originalPrice > v.price && v.stock > 0
+              )
+            )
+            .slice(0, Math.max(limit, 8));
+        } else if (section.type === "products_popular") {
+          list = [...products]
+            .sort(
+              (a, b) =>
+                b.rating * 10 + b.reviewCount - (a.rating * 10 + a.reviewCount)
+            )
+            .slice(0, Math.max(limit, 8));
+        } else {
+          list = (
+            cfg.categorySlug
+              ? products.filter((p) => p.categorySlug === cfg.categorySlug)
+              : products
+          ).slice(0, Math.max(limit, 8));
+        }
+
         if (list.length === 0) return null;
+
+        const defaultHref =
+          section.type === "products_discount"
+            ? "/products?sort=discount"
+            : section.type === "products_popular"
+            ? "/products?sort=popular"
+            : cfg.categorySlug
+            ? `/products?category=${cfg.categorySlug}`
+            : "/products";
+
         return (
           <ProductShowcaseCarousel
             key={section.id}
             title={section.title}
             subtitle={section.subtitle}
             products={list}
-            viewAllHref="/products?sort=popular"
+            theme={cfg.theme || "rose"}
+            autoplaySec={
+              cfg.autoplaySec !== undefined ? Number(cfg.autoplaySec) : 5
+            }
+            showViewAll={cfg.showViewAll !== false}
+            viewAllText={cfg.viewAllText || "مشاهده همه"}
+            viewAllHref={cfg.viewAllLink || defaultHref}
             onAddToCart={addToCart}
           />
         );
