@@ -210,7 +210,7 @@ export default function Header() {
               </button>
 
               {isDesktopCatOpen && (
-                <div className="absolute right-0 top-full pt-1 w-60 z-50">
+                <div className="absolute right-0 top-full pt-1 w-60 z-50 animate-narmi-pop">
                   <div className="rounded-2xl bg-[#FFF9F9] p-2 shadow-xl border border-[#FBDDE5]">
                     <Link
                       href="/products"
@@ -284,7 +284,7 @@ export default function Header() {
               </form>
 
               {isSearchOpen && trimmedQuery.length >= 2 && (
-                <div className="absolute left-0 top-full mt-2 w-80 rounded-2xl bg-[#FFF9F9] p-2.5 shadow-2xl border border-[#FBDDE5] z-50 space-y-1.5">
+                <div className="absolute left-0 top-full mt-2 w-80 rounded-2xl bg-[#FFF9F9] p-2.5 shadow-2xl border border-[#FBDDE5] z-50 space-y-1.5 animate-narmi-pop">
                   {liveResults.length === 0 ? (
                     <p className="p-3 text-center text-xs text-[#75646B]">
                       محصولی با این عبارت پیدا نشد 🌸
@@ -391,10 +391,10 @@ export default function Header() {
         <div className="fixed inset-0 z-50 flex">
           <div
             onClick={() => setIsDrawerOpen(false)}
-            className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs animate-narmi-fade"
           />
 
-          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between bg-[#FFF9F9] p-5 shadow-2xl overflow-y-auto">
+          <aside className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col justify-between bg-[#FFF9F9] p-5 shadow-2xl overflow-y-auto animate-narmi-drawer-right">
             <div>
               <div className="flex items-center justify-between border-b border-[#FBDDE5] pb-4">
                 <span className="text-lg font-bold text-[#7A3550]">

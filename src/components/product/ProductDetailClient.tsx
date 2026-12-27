@@ -302,11 +302,12 @@ export default function ProductDetailClient({
           <div className="space-y-4">
             <div className="relative aspect-[4/5] w-full max-w-md mx-auto overflow-hidden rounded-[20px] bg-gradient-to-br from-[#FFF1F3] to-[#FBDDE5] border border-[#FBDDE5]">
               <img
+                key={activeImageIdx}
                 src={productImages[activeImageIdx] || productImages[0]}
                 alt={`${product.title} - ${activeModelName}`}
                 fetchPriority="high"
                 decoding="async"
-                className="h-full w-full object-cover transition-all duration-300"
+                className="h-full w-full object-cover animate-narmi-fade"
                 onError={(e) => {
                   e.currentTarget.src = "/images/logo.png";
                 }}
@@ -323,7 +324,7 @@ export default function ProductDetailClient({
                       )
                     }
                     aria-label="تصویر قبلی"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md hover:bg-white cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md hover:bg-white hover:scale-110 active:scale-95 transition-all cursor-pointer"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -335,7 +336,7 @@ export default function ProductDetailClient({
                       )
                     }
                     aria-label="تصویر بعدی"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md hover:bg-white cursor-pointer"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md hover:bg-white hover:scale-110 active:scale-95 transition-all cursor-pointer"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>

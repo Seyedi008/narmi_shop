@@ -47,9 +47,9 @@ export function TrustBar() {
           return (
             <div
               key={idx}
-              className="flex items-center gap-4 rounded-2xl bg-[#FFF1F3]/60 p-4"
+              className="group flex items-center gap-4 rounded-2xl bg-[#FFF1F3]/60 p-4 narmi-card-lift hover:-translate-y-0.5 hover:bg-[#FFF1F3]"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FBDDE5] text-[#7A3550]">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FBDDE5] text-[#7A3550] transition-transform duration-300 group-hover:scale-110">
                 <Icon className="h-6 w-6" />
               </div>
               <div>
@@ -112,7 +112,7 @@ export function Footer() {
                 rel="noreferrer"
                 aria-label={`اینستاگرام @${STORE_CONFIG.instagramHandle}`}
                 title={`اینستاگرام: @${STORE_CONFIG.instagramHandle}`}
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#E1306C] border border-[#FBDDE5] hover:bg-[#E1306C] hover:text-white transition-colors"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1F3] text-[#E1306C] border border-[#FBDDE5] hover:bg-[#E1306C] hover:text-white narmi-btn-press hover:-translate-y-0.5"
               >
                 <InstagramIcon className="h-5 w-5" />
               </a>
@@ -122,7 +122,7 @@ export function Footer() {
                 rel="noreferrer"
                 aria-label={`تلگرام @${STORE_CONFIG.telegramHandle}`}
                 title={`تلگرام: @${STORE_CONFIG.telegramHandle}`}
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FE] text-[#229ED9] border border-[#229ED9]/20 hover:bg-[#229ED9] hover:text-white transition-colors"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF8FE] text-[#229ED9] border border-[#229ED9]/20 hover:bg-[#229ED9] hover:text-white narmi-btn-press hover:-translate-y-0.5"
               >
                 <TelegramIcon className="h-5 w-5" />
               </a>
@@ -132,7 +132,7 @@ export function Footer() {
                 rel="noreferrer"
                 aria-label={`کانال بله @${STORE_CONFIG.baleChannelHandle}`}
                 title={`کانال بله: @${STORE_CONFIG.baleChannelHandle}`}
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8FAF4] text-[#0FA978] border border-[#0FA978]/20 hover:bg-[#0FA978] hover:text-white transition-colors"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E8FAF4] text-[#0FA978] border border-[#0FA978]/20 hover:bg-[#0FA978] hover:text-white narmi-btn-press hover:-translate-y-0.5"
               >
                 <BaleIcon className="h-5 w-5" />
               </a>

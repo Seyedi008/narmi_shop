@@ -204,7 +204,7 @@ export default function AboutClient({
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-4 pb-4 text-xs leading-7 text-[#5A4A50] whitespace-pre-line">
+                    <div className="px-4 pb-4 text-xs leading-7 text-[#5A4A50] whitespace-pre-line animate-narmi-fade-up">
                       {item.answer}
                     </div>
                   )}

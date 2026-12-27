@@ -180,8 +180,6 @@ export default function HomeClient({
     return () => clearInterval(timer);
   }, [settings.showHero, settings.heroAutoplayMs, slides.length, isHeroPaused]);
 
-  const activeSlide = slides[safeSlideIdx];
-
   const renderSection = (section: HomeSectionItem) => {
     const cfg = parseSectionConfig(section.config);
     const limit = Math.max(1, Number(cfg.limit) || 4);
@@ -213,15 +211,15 @@ export default function HomeClient({
                 <Link
                   key={cat.id}
                   href={`/products?category=${cat.slug}`}
-                  className="group flex flex-col items-center rounded-[20px] bg-[#FFF9F9] p-5 text-center shadow-narmi transition-all duration-300 hover:-translate-y-1 hover:shadow-narmi-hover border border-[#FBDDE5]/70"
+                  className="group flex flex-col items-center rounded-[20px] bg-[#FFF9F9] p-5 text-center shadow-narmi narmi-card-lift hover:-translate-y-1.5 hover:shadow-narmi-hover border border-[#FBDDE5]/70 hover:border-[#EF7FA3]/50"
                 >
-                  <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF1F3] to-[#FBDDE5] p-1 border-2 border-[#FBDDE5] transition-transform duration-300 group-hover:scale-105">
+                  <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF1F3] to-[#FBDDE5] p-1 border-2 border-[#FBDDE5] transition-all duration-300 group-hover:scale-105 group-hover:border-[#EF7FA3]">
                     <img
                       src={cat.image || "/images/logo.png"}
                       alt={cat.name}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full rounded-full object-cover"
+                      className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
                       onError={(e) => {
                         e.currentTarget.src = "/images/logo.png";
                       }}
@@ -566,7 +564,7 @@ export default function HomeClient({
                 <Link
                   key={rev.id}
                   href={`/product/${rev.productSlug}`}
-                  className="rounded-[20px] bg-[#FFF9F9] p-5 shadow-narmi border border-[#FBDDE5] hover:border-[#EF7FA3] transition-all flex flex-col justify-between gap-3"
+                  className="rounded-[20px] bg-[#FFF9F9] p-5 shadow-narmi border border-[#FBDDE5] narmi-card-lift hover:-translate-y-1 hover:shadow-narmi-hover hover:border-[#EF7FA3] flex flex-col justify-between gap-3"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -624,208 +622,35 @@ export default function HomeClient({
       <Header />
 
       <main className="flex-1">
-        {/* بخش ۱: اسلایدر چنداسلایده خودکار صفحه اصلی */}
-        {settings.showHero && slides.length > 0 && activeSlide && (() => {
-          const slideCfg = parseHeroSlideConfig(activeSlide.config);
-          const themeStyle = HERO_THEME_STYLES[slideCfg.theme];
-          const primaryLinkMeta = normalizeHref(activeSlide.ctaLink);
-          const secondaryLinkMeta = normalizeHref(slideCfg.secondaryCtaLink);
-          const hasPerksOrTags =
-            slideCfg.showStorePerks || slideCfg.customTags.length > 0;
-          const hasSecondaryCta = Boolean(
-            slideCfg.secondaryCtaText && slideCfg.secondaryCtaLink
-          );
-
-          const renderArrows = slides.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setActiveSlideIdx(
-                    (prev) => (prev - 1 + slides.length) % slides.length
-                  );
-                }}
-                aria-label="اسلاید قبلی"
-                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md hover:bg-white cursor-pointer"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setActiveSlideIdx((prev) => (prev + 1) % slides.length);
-                }}
-                aria-label="اسلاید بعدی"
-                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md hover:bg-white cursor-pointer"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-            </>
-          );
-
-          const renderDots = slides.length > 1 && (
-            <div className="mt-5 flex items-center justify-center gap-2 relative z-20">
-              {slides.map((sl, idx) => (
-                <button
-                  key={sl.id}
-                  type="button"
-                  onClick={() => setActiveSlideIdx(idx)}
-                  aria-label={`اسلاید ${toPersianDigits(idx + 1)}`}
-                  className={`h-2.5 rounded-full transition-all cursor-pointer ${
-                    idx === safeSlideIdx
-                      ? "w-8 bg-[#EF7FA3]"
-                      : "w-2.5 bg-[#EF7FA3]/30 hover:bg-[#EF7FA3]/60"
-                  }`}
-                />
-              ))}
-            </div>
-          );
-
-          if (slideCfg.layoutMode === "poster") {
-            const posterOverlayCls =
-              slideCfg.posterOverlay === "none"
-                ? ""
-                : slideCfg.posterOverlay === "dark"
-                ? "bg-black/55"
-                : "bg-gradient-to-l from-black/70 via-black/40 to-transparent";
-
-            const posterOnlyClickable =
-              !slideCfg.posterTextVisible && slideCfg.clickableImage;
-
+        {/* بخش ۱: اسلایدر چنداسلایده خودکار صفحه اصلی با کادر هم‌اندازه و انیمیشن نرم */}
+        {(() => {
+          if (!settings.showHero || slides.length === 0) {
             return (
-              <section
-                className="mx-auto w-[94%] max-w-[1440px] pt-6"
-                onMouseEnter={() => setIsHeroPaused(true)}
-                onMouseLeave={() => setIsHeroPaused(false)}
-              >
-                <div className="relative overflow-hidden rounded-[24px] shadow-narmi border border-[#FBDDE5] min-h-[260px] sm:min-h-[360px] lg:min-h-[420px] flex items-center">
-                  {slides.map((sl, idx) => (
-                    <img
-                      key={sl.id}
-                      src={sl.image || "/images/hero.jpg"}
-                      alt={sl.title}
-                      fetchPriority={idx === 0 ? "high" : "auto"}
-                      decoding="async"
-                      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
-                        idx === safeSlideIdx
-                          ? "opacity-100"
-                          : "opacity-0 pointer-events-none"
-                      }`}
-                      onError={(e) => {
-                        e.currentTarget.src = "/images/logo.png";
-                      }}
-                    />
-                  ))}
-
-                  {posterOnlyClickable && (
-                    <SlideSmartLink
-                      rawLink={activeSlide.ctaLink}
-                      forceNewTab={slideCfg.openInNewTab}
-                      ariaLabel={activeSlide.title}
-                      className="absolute inset-0 z-10"
-                    >
-                      <span className="sr-only">{activeSlide.title}</span>
-                    </SlideSmartLink>
-                  )}
-
-                  {slideCfg.posterTextVisible && (
-                    <>
-                      <div
-                        className={`absolute inset-0 transition-colors ${posterOverlayCls}`}
-                      />
-                      <div className="relative z-10 w-full p-7 sm:p-12 lg:p-16 max-w-2xl space-y-4 text-right">
-                        {activeSlide.badge && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 text-xs font-bold text-[#7A3550]">
-                            <Sparkles className="h-3.5 w-3.5 text-[#EF7FA3]" />
-                            {activeSlide.badge}
-                          </span>
-                        )}
-                        <h1 className="text-2xl sm:text-4xl font-bold leading-tight text-white drop-shadow-sm">
-                          {activeSlide.title}
-                        </h1>
-                        {activeSlide.subtitle && (
-                          <p className="text-sm sm:text-[15px] leading-7 text-white/90 max-w-lg drop-shadow-sm">
-                            {activeSlide.subtitle}
-                          </p>
-                        )}
-
-                        {(slideCfg.showCta || hasSecondaryCta) && (
-                          <div className="flex flex-wrap items-center gap-3 pt-1">
-                            {slideCfg.showCta && (
-                              <SlideSmartLink
-                                rawLink={activeSlide.ctaLink}
-                                forceNewTab={slideCfg.openInNewTab}
-                                className={`inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold shadow-narmi transition-all hover:-translate-y-0.5 ${themeStyle.primaryBtn}`}
-                              >
-                                <span>
-                                  {activeSlide.ctaText || "مشاهده بیشتر"}
-                                </span>
-                                {slideCfg.openInNewTab ||
-                                primaryLinkMeta.isExternal ? (
-                                  <ExternalLink className="h-4 w-4" />
-                                ) : (
-                                  <ChevronLeft className="h-4 w-4" />
-                                )}
-                              </SlideSmartLink>
-                            )}
-                            {hasSecondaryCta && (
-                              <SlideSmartLink
-                                rawLink={slideCfg.secondaryCtaLink}
-                                forceNewTab={slideCfg.secondaryOpenInNewTab}
-                                className="inline-flex items-center gap-2 rounded-xl bg-white/90 hover:bg-white px-5 py-3.5 text-sm font-bold text-[#7A3550] shadow-sm transition-all"
-                              >
-                                <span>{slideCfg.secondaryCtaText}</span>
-                                {slideCfg.secondaryOpenInNewTab ||
-                                secondaryLinkMeta.isExternal ? (
-                                  <ExternalLink className="h-4 w-4" />
-                                ) : (
-                                  <ChevronLeft className="h-4 w-4" />
-                                )}
-                              </SlideSmartLink>
-                            )}
-                          </div>
-                        )}
-
-                        {hasPerksOrTags && (
-                          <div className="flex flex-wrap items-center gap-2 pt-1">
-                            {slideCfg.customTags.map((tag, tIdx) => (
-                              <span
-                                key={tIdx}
-                                className="rounded-full bg-white/90 px-3.5 py-1 text-xs font-semibold text-[#7A3550]"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                            {slideCfg.showStorePerks && (
-                              <>
-                                <span className="rounded-full bg-white/90 px-3.5 py-1 text-xs font-semibold text-[#7A3550]">
-                                  {toPersianDigits(
-                                    settings.firstOrderDiscountPct
-                                  )}
-                                  ٪ تخفیف خرید اول
-                                </span>
-                                <span className="rounded-full bg-white/90 px-3.5 py-1 text-xs font-semibold text-[#7A3550]">
-                                  ارسال رایگان بالای{" "}
-                                  {formatPrice(settings.freeShippingThreshold)}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </>
-                  )}
-
-                  {renderArrows}
-                </div>
-                {renderDots}
-              </section>
+              <h1 className="sr-only">
+                نرمی شاپ | فروشگاه اینترنتی لباس‌های راحتی دخترانه و زنانه
+              </h1>
             );
           }
+
+          const delay = Math.max(2000, settings.heroAutoplayMs || 5000);
+          const firstVisibleSlideIdx = slides.findIndex((sl) => {
+            const cfg = parseHeroSlideConfig(sl.config);
+            return cfg.layoutMode !== "poster" || cfg.posterTextVisible;
+          });
+
+          const goPrev = (e?: React.MouseEvent) => {
+            e?.preventDefault();
+            e?.stopPropagation();
+            setActiveSlideIdx(
+              (prev) => (prev - 1 + slides.length) % slides.length
+            );
+          };
+
+          const goNext = (e?: React.MouseEvent) => {
+            e?.preventDefault();
+            e?.stopPropagation();
+            setActiveSlideIdx((prev) => (prev + 1) % slides.length);
+          };
 
           return (
             <section
@@ -833,138 +658,363 @@ export default function HomeClient({
               onMouseEnter={() => setIsHeroPaused(true)}
               onMouseLeave={() => setIsHeroPaused(false)}
             >
-              <div
-                className={`relative overflow-hidden rounded-[24px] p-6 sm:p-10 lg:p-14 shadow-narmi border ${themeStyle.container}`}
-              >
-                <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-2">
-                  <div className="space-y-5 text-right">
-                    {activeSlide.badge && (
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${themeStyle.badge}`}
-                      >
-                        <Sparkles className="h-3.5 w-3.5" />
-                        {activeSlide.badge}
-                      </span>
-                    )}
-                    <h1
-                      className={`text-2xl sm:text-4xl font-bold leading-tight ${themeStyle.title}`}
-                    >
-                      {activeSlide.title}
-                    </h1>
-                    {activeSlide.subtitle && (
-                      <p
-                        className={`text-[15px] leading-7 max-w-md ${themeStyle.subtitle}`}
-                      >
-                        {activeSlide.subtitle}
-                      </p>
-                    )}
+              {firstVisibleSlideIdx === -1 && (
+                <h1 className="sr-only">
+                  نرمی شاپ | فروشگاه اینترنتی لباس‌های راحتی دخترانه و زنانه
+                </h1>
+              )}
 
-                    {(slideCfg.showCta || hasSecondaryCta) && (
-                      <div className="flex flex-wrap items-center gap-3 pt-1">
-                        {slideCfg.showCta && (
-                          <SlideSmartLink
-                            rawLink={activeSlide.ctaLink}
-                            forceNewTab={slideCfg.openInNewTab}
-                            className={`inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold shadow-narmi transition-all hover:-translate-y-0.5 ${themeStyle.primaryBtn}`}
-                          >
-                            <span>
-                              {activeSlide.ctaText || "مشاهده و خرید کلکسیون"}
-                            </span>
-                            {slideCfg.openInNewTab ||
-                            primaryLinkMeta.isExternal ? (
-                              <ExternalLink className="h-4 w-4" />
-                            ) : (
-                              <ChevronLeft className="h-4 w-4" />
-                            )}
-                          </SlideSmartLink>
-                        )}
+              {/* کادر ثابت و یک‌اندازه برای هر دو حالت پوستر و متن کنار بنر */}
+              <div className="relative h-[530px] sm:h-[480px] lg:h-[440px] overflow-hidden rounded-[24px] shadow-narmi border border-[#FBDDE5] bg-[#FFF9F9]">
+                {slides.map((sl, idx) => {
+                  const isActive = idx === safeSlideIdx;
+                  const slideCfg = parseHeroSlideConfig(sl.config);
+                  const themeStyle = HERO_THEME_STYLES[slideCfg.theme];
+                  const primaryLinkMeta = normalizeHref(sl.ctaLink);
+                  const secondaryLinkMeta = normalizeHref(
+                    slideCfg.secondaryCtaLink
+                  );
+                  const hasPerksOrTags =
+                    slideCfg.showStorePerks || slideCfg.customTags.length > 0;
+                  const hasSecondaryCta = Boolean(
+                    slideCfg.secondaryCtaText && slideCfg.secondaryCtaLink
+                  );
+                  const useH1 = idx === firstVisibleSlideIdx;
+                  const HeadingTag = useH1 ? "h1" : "h2";
 
-                        {hasSecondaryCta && (
-                          <SlideSmartLink
-                            rawLink={slideCfg.secondaryCtaLink}
-                            forceNewTab={slideCfg.secondaryOpenInNewTab}
-                            className={`inline-flex items-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold transition-all hover:-translate-y-0.5 ${themeStyle.secondaryBtn}`}
-                          >
-                            <span>{slideCfg.secondaryCtaText}</span>
-                            {slideCfg.secondaryOpenInNewTab ||
-                            secondaryLinkMeta.isExternal ? (
-                              <ExternalLink className="h-4 w-4" />
-                            ) : (
-                              <ChevronLeft className="h-4 w-4" />
-                            )}
-                          </SlideSmartLink>
-                        )}
-                      </div>
-                    )}
+                  const layerTransitionCls = `absolute inset-0 transition-all duration-700 ease-out will-change-transform ${
+                    isActive
+                      ? "opacity-100 scale-100 translate-x-0 z-10 pointer-events-auto"
+                      : "opacity-0 scale-[0.985] -translate-x-4 z-0 pointer-events-none"
+                  }`;
 
-                    {hasPerksOrTags && (
-                      <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                        {slideCfg.customTags.map((tag, tIdx) => (
-                          <span
-                            key={tIdx}
-                            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border ${themeStyle.tag}`}
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                        {slideCfg.showStorePerks && (
-                          <>
-                            <span
-                              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border ${themeStyle.tag}`}
-                            >
-                              {toPersianDigits(settings.firstOrderDiscountPct)}٪
-                              تخفیف خرید اول
-                            </span>
-                            <span
-                              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border ${themeStyle.tag}`}
-                            >
-                              ارسال رایگان بالای{" "}
-                              {formatPrice(settings.freeShippingThreshold)}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  if (slideCfg.layoutMode === "poster") {
+                    const posterOverlayCls =
+                      slideCfg.posterOverlay === "none"
+                        ? ""
+                        : slideCfg.posterOverlay === "dark"
+                        ? "bg-black/55"
+                        : "bg-gradient-to-l from-black/70 via-black/40 to-transparent";
 
-                  {/* تصویر اسلاید */}
-                  <div className="relative mx-auto w-full max-w-lg lg:max-w-none">
-                    <div className="relative aspect-[16/10] overflow-hidden rounded-[20px] bg-gradient-to-tr from-[#FBDDE5] to-[#FFF9F9] shadow-narmi border border-[#FBDDE5]">
-                      {slides.map((sl, idx) => (
+                    const posterOnlyClickable =
+                      !slideCfg.posterTextVisible && slideCfg.clickableImage;
+
+                    return (
+                      <div key={sl.id} className={layerTransitionCls}>
                         <img
-                          key={sl.id}
                           src={sl.image || "/images/hero.jpg"}
                           alt={sl.title}
                           fetchPriority={idx === 0 ? "high" : "auto"}
                           decoding="async"
-                          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
-                            idx === safeSlideIdx
-                              ? "opacity-100"
-                              : "opacity-0 pointer-events-none"
+                          className={`absolute inset-0 h-full w-full object-cover transition-transform duration-[4500ms] ease-out ${
+                            isActive ? "scale-[1.03]" : "scale-100"
                           }`}
                           onError={(e) => {
                             e.currentTarget.src = "/images/logo.png";
                           }}
                         />
-                      ))}
 
-                      {slideCfg.clickableImage && (
-                        <SlideSmartLink
-                          rawLink={activeSlide.ctaLink}
-                          forceNewTab={slideCfg.openInNewTab}
-                          ariaLabel={activeSlide.title}
-                          className="absolute inset-0 z-10"
+                        {posterOnlyClickable && (
+                          <SlideSmartLink
+                            rawLink={sl.ctaLink}
+                            forceNewTab={slideCfg.openInNewTab}
+                            ariaLabel={sl.title}
+                            className="absolute inset-0 z-10"
+                          >
+                            <span className="sr-only">{sl.title}</span>
+                          </SlideSmartLink>
+                        )}
+
+                        {slideCfg.posterTextVisible && (
+                          <>
+                            <div
+                              className={`absolute inset-0 transition-opacity duration-700 ${posterOverlayCls}`}
+                            />
+                            <div className="relative z-10 flex h-full items-center p-6 sm:p-12 lg:p-16 pb-14 sm:pb-14">
+                              <div
+                                className={`max-w-2xl space-y-3.5 sm:space-y-4 text-right transition-all duration-700 delay-75 ${
+                                  isActive
+                                    ? "opacity-100 translate-y-0"
+                                    : "opacity-0 translate-y-3"
+                                }`}
+                              >
+                                {sl.badge && (
+                                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 text-xs font-bold text-[#7A3550] shadow-xs">
+                                    <Sparkles className="h-3.5 w-3.5 text-[#EF7FA3]" />
+                                    {sl.badge}
+                                  </span>
+                                )}
+                                <HeadingTag className="text-2xl sm:text-4xl font-bold leading-tight text-white drop-shadow-sm line-clamp-2">
+                                  {sl.title}
+                                </HeadingTag>
+                                {sl.subtitle && (
+                                  <p className="text-xs sm:text-[15px] leading-6 sm:leading-7 text-white/90 max-w-lg drop-shadow-sm line-clamp-2 sm:line-clamp-3">
+                                    {sl.subtitle}
+                                  </p>
+                                )}
+
+                                {(slideCfg.showCta || hasSecondaryCta) && (
+                                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                                    {slideCfg.showCta && (
+                                      <SlideSmartLink
+                                        rawLink={sl.ctaLink}
+                                        forceNewTab={slideCfg.openInNewTab}
+                                        className={`inline-flex items-center gap-2 rounded-xl px-5 sm:px-6 py-3 text-xs sm:text-sm font-bold shadow-narmi narmi-btn-press hover:-translate-y-0.5 ${themeStyle.primaryBtn}`}
+                                      >
+                                        <span>
+                                          {sl.ctaText || "مشاهده بیشتر"}
+                                        </span>
+                                        {slideCfg.openInNewTab ||
+                                        primaryLinkMeta.isExternal ? (
+                                          <ExternalLink className="h-4 w-4" />
+                                        ) : (
+                                          <ChevronLeft className="h-4 w-4" />
+                                        )}
+                                      </SlideSmartLink>
+                                    )}
+                                    {hasSecondaryCta && (
+                                      <SlideSmartLink
+                                        rawLink={slideCfg.secondaryCtaLink}
+                                        forceNewTab={
+                                          slideCfg.secondaryOpenInNewTab
+                                        }
+                                        className="inline-flex items-center gap-2 rounded-xl bg-white/90 hover:bg-white px-5 py-3 text-xs sm:text-sm font-bold text-[#7A3550] shadow-sm narmi-btn-press hover:-translate-y-0.5"
+                                      >
+                                        <span>{slideCfg.secondaryCtaText}</span>
+                                        {slideCfg.secondaryOpenInNewTab ||
+                                        secondaryLinkMeta.isExternal ? (
+                                          <ExternalLink className="h-4 w-4" />
+                                        ) : (
+                                          <ChevronLeft className="h-4 w-4" />
+                                        )}
+                                      </SlideSmartLink>
+                                    )}
+                                  </div>
+                                )}
+
+                                {hasPerksOrTags && (
+                                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                                    {slideCfg.customTags.map((tag, tIdx) => (
+                                      <span
+                                        key={tIdx}
+                                        className="rounded-full bg-white/90 px-3 py-1 text-[11px] sm:text-xs font-semibold text-[#7A3550]"
+                                      >
+                                        {tag}
+                                      </span>
+                                    ))}
+                                    {slideCfg.showStorePerks && (
+                                      <>
+                                        <span className="rounded-full bg-white/90 px-3 py-1 text-[11px] sm:text-xs font-semibold text-[#7A3550]">
+                                          {toPersianDigits(
+                                            settings.firstOrderDiscountPct
+                                          )}
+                                          ٪ تخفیف خرید اول
+                                        </span>
+                                        <span className="rounded-full bg-white/90 px-3 py-1 text-[11px] sm:text-xs font-semibold text-[#7A3550]">
+                                          ارسال رایگان بالای{" "}
+                                          {formatPrice(
+                                            settings.freeShippingThreshold
+                                          )}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={sl.id}
+                      className={`${layerTransitionCls} ${themeStyle.container} p-5 sm:p-8 lg:p-12 pb-12 sm:pb-12 flex items-center`}
+                    >
+                      <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-4 sm:gap-6 lg:gap-10 w-full h-full">
+                        <div
+                          className={`space-y-3 sm:space-y-4 text-right transition-all duration-700 delay-75 ${
+                            isActive
+                              ? "opacity-100 translate-y-0"
+                              : "opacity-0 translate-y-3"
+                          }`}
                         >
-                          <span className="sr-only">{activeSlide.title}</span>
-                        </SlideSmartLink>
-                      )}
+                          {sl.badge && (
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-bold ${themeStyle.badge}`}
+                            >
+                              <Sparkles className="h-3.5 w-3.5" />
+                              {sl.badge}
+                            </span>
+                          )}
+                          <HeadingTag
+                            className={`text-xl sm:text-3xl lg:text-4xl font-bold leading-tight line-clamp-2 ${themeStyle.title}`}
+                          >
+                            {sl.title}
+                          </HeadingTag>
+                          {sl.subtitle && (
+                            <p
+                              className={`text-xs sm:text-[15px] leading-6 sm:leading-7 max-w-md line-clamp-2 sm:line-clamp-3 ${themeStyle.subtitle}`}
+                            >
+                              {sl.subtitle}
+                            </p>
+                          )}
 
-                      {renderArrows}
+                          {(slideCfg.showCta || hasSecondaryCta) && (
+                            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
+                              {slideCfg.showCta && (
+                                <SlideSmartLink
+                                  rawLink={sl.ctaLink}
+                                  forceNewTab={slideCfg.openInNewTab}
+                                  className={`inline-flex items-center gap-2 rounded-xl px-5 sm:px-6 py-2.5 sm:py-3.5 text-xs sm:text-sm font-bold shadow-narmi narmi-btn-press hover:-translate-y-0.5 ${themeStyle.primaryBtn}`}
+                                >
+                                  <span>
+                                    {sl.ctaText || "مشاهده و خرید کلکسیون"}
+                                  </span>
+                                  {slideCfg.openInNewTab ||
+                                  primaryLinkMeta.isExternal ? (
+                                    <ExternalLink className="h-4 w-4" />
+                                  ) : (
+                                    <ChevronLeft className="h-4 w-4" />
+                                  )}
+                                </SlideSmartLink>
+                              )}
+
+                              {hasSecondaryCta && (
+                                <SlideSmartLink
+                                  rawLink={slideCfg.secondaryCtaLink}
+                                  forceNewTab={slideCfg.secondaryOpenInNewTab}
+                                  className={`inline-flex items-center gap-2 rounded-xl px-4 sm:px-5 py-2.5 sm:py-3.5 text-xs sm:text-sm font-bold narmi-btn-press hover:-translate-y-0.5 ${themeStyle.secondaryBtn}`}
+                                >
+                                  <span>{slideCfg.secondaryCtaText}</span>
+                                  {slideCfg.secondaryOpenInNewTab ||
+                                  secondaryLinkMeta.isExternal ? (
+                                    <ExternalLink className="h-4 w-4" />
+                                  ) : (
+                                    <ChevronLeft className="h-4 w-4" />
+                                  )}
+                                </SlideSmartLink>
+                              )}
+                            </div>
+                          )}
+
+                          {hasPerksOrTags && (
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              {slideCfg.customTags.map((tag, tIdx) => (
+                                <span
+                                  key={tIdx}
+                                  className={`rounded-full px-3 py-1 text-[11px] sm:text-xs font-semibold border ${themeStyle.tag}`}
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                              {slideCfg.showStorePerks && (
+                                <>
+                                  <span
+                                    className={`rounded-full px-3 py-1 text-[11px] sm:text-xs font-semibold border ${themeStyle.tag}`}
+                                  >
+                                    {toPersianDigits(
+                                      settings.firstOrderDiscountPct
+                                    )}
+                                    ٪ تخفیف خرید اول
+                                  </span>
+                                  <span
+                                    className={`rounded-full px-3 py-1 text-[11px] sm:text-xs font-semibold border ${themeStyle.tag}`}
+                                  >
+                                    ارسال رایگان بالای{" "}
+                                    {formatPrice(
+                                      settings.freeShippingThreshold
+                                    )}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* تصویر ثابت‌اندازه در حالت کنار متن */}
+                        <div className="relative mx-auto w-full h-[185px] sm:h-[210px] lg:h-[340px]">
+                          <div className="relative h-full w-full overflow-hidden rounded-[20px] bg-gradient-to-tr from-[#FBDDE5] to-[#FFF9F9] shadow-narmi border border-[#FBDDE5]">
+                            <img
+                              src={sl.image || "/images/hero.jpg"}
+                              alt={sl.title}
+                              fetchPriority={idx === 0 ? "high" : "auto"}
+                              decoding="async"
+                              className={`h-full w-full object-cover transition-transform duration-[4500ms] ease-out ${
+                                isActive ? "scale-[1.03]" : "scale-100"
+                              }`}
+                              onError={(e) => {
+                                e.currentTarget.src = "/images/logo.png";
+                              }}
+                            />
+
+                            {slideCfg.clickableImage && (
+                              <SlideSmartLink
+                                rawLink={sl.ctaLink}
+                                forceNewTab={slideCfg.openInNewTab}
+                                ariaLabel={sl.title}
+                                className="absolute inset-0 z-10"
+                              >
+                                <span className="sr-only">{sl.title}</span>
+                              </SlideSmartLink>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  );
+                })}
 
-                {renderDots}
+                {/* دکمه‌های قبلی / بعدی ثابت روی کادر */}
+                {slides.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={goPrev}
+                      aria-label="اسلاید قبلی"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md backdrop-blur-xs hover:bg-white hover:scale-110 active:scale-95 transition-all cursor-pointer"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={goNext}
+                      aria-label="اسلاید بعدی"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-md backdrop-blur-xs hover:bg-white hover:scale-110 active:scale-95 transition-all cursor-pointer"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+
+                    {/* نشانگر صفحات داخل کادر */}
+                    <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 rounded-full bg-white/75 backdrop-blur-xs px-3 py-1.5 shadow-sm border border-white/60">
+                      {slides.map((sl, idx) => (
+                        <button
+                          key={sl.id}
+                          type="button"
+                          onClick={() => setActiveSlideIdx(idx)}
+                          aria-label={`اسلاید ${toPersianDigits(idx + 1)}`}
+                          className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                            idx === safeSlideIdx
+                              ? "w-7 bg-[#EF7FA3]"
+                              : "w-2 bg-[#7A3550]/25 hover:bg-[#EF7FA3]/70"
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    {/* نوار پیشرفت نرم اسلایدر خودکار */}
+                    <div
+                      key={`prog-${safeSlideIdx}`}
+                      style={{
+                        animationDuration: `${delay}ms`,
+                        animationPlayState: isHeroPaused ? "paused" : "running",
+                      }}
+                      className="absolute bottom-0 inset-x-0 z-20 h-[3px] bg-[#EF7FA3]/80 animate-narmi-progress pointer-events-none"
+                    />
+                  </>
+                )}
               </div>
             </section>
           );

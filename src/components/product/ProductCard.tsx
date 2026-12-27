@@ -30,7 +30,7 @@ export default function ProductCard({
   const discountValue = hasDiscount ? (originalPrice as number) - currentPrice : 0;
 
   return (
-    <div className="group relative flex flex-col justify-between rounded-[22px] bg-[#FFF9F9] p-3.5 shadow-narmi border border-[#FBDDE5]/80 transition-all duration-300 hover:-translate-y-1 hover:shadow-narmi-hover">
+    <div className="group relative flex flex-col justify-between rounded-[22px] bg-[#FFF9F9] p-3.5 shadow-narmi border border-[#FBDDE5]/80 narmi-card-lift hover:-translate-y-1.5 hover:shadow-narmi-hover hover:border-[#EF7FA3]/50">
       <div>
         {/* تصویر محصول */}
         <Link
@@ -78,7 +78,7 @@ export default function ProductCard({
           type="button"
           onClick={() => toggleWishlist(product.id)}
           aria-label="افزودن به علاقه‌مندی‌ها"
-          className="absolute top-6 left-6 flex h-8 w-8 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-sm backdrop-blur-xs hover:bg-white cursor-pointer"
+          className="absolute top-6 left-6 flex h-8 w-8 items-center justify-center rounded-full bg-white/85 text-[#7A3550] shadow-sm backdrop-blur-xs hover:bg-white hover:scale-110 active:scale-90 transition-all duration-200 cursor-pointer"
         >
           <Heart
             className={`h-4 w-4 ${
@@ -125,10 +125,10 @@ export default function ProductCard({
           onClick={() =>
             activeVariant && onAddToCart(product, activeVariant.id, 1)
           }
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl narmi-btn-press ${
             isOutOfStock
               ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-              : "bg-[#FBDDE5] text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white cursor-pointer"
+              : "bg-[#FBDDE5] text-[#7A3550] hover:bg-[#EF7FA3] hover:text-white hover:scale-105 cursor-pointer"
           }`}
           title={isOutOfStock ? "ناموجود" : "افزودن به سبد خرید"}
         >

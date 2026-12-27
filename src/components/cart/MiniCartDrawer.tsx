@@ -46,11 +46,11 @@ export default function MiniCartDrawer() {
       {/* پس‌زمینه تیره */}
       <div
         onClick={closeCart}
-        className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-[#5A4A50]/40 backdrop-blur-xs animate-narmi-fade"
       />
 
       {/* پنل سبد خرید */}
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-[#FFF9F9] shadow-2xl border-r border-[#FBDDE5]">
+      <aside className="relative z-10 flex h-full w-full max-w-md flex-col bg-[#FFF9F9] shadow-2xl border-r border-[#FBDDE5] animate-narmi-drawer-left">
         {/* هدر سبد خرید */}
         <div className="flex items-center justify-between border-b border-[#FBDDE5] p-5">
           <div className="flex items-center gap-2 text-[#7A3550]">
