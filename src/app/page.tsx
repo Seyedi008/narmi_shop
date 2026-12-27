@@ -2,7 +2,11 @@ import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import HomeClient from "@/components/home/HomeClient";
 import { getStoreCatalogServer } from "@/lib/store-data";
-import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
+import {
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+  safeJsonLd,
+} from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "نرمی شاپ | فروشگاه لباس‌های راحتی دخترانه و زنانه",
@@ -51,11 +55,11 @@ async function HomeData() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(orgJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(webSiteJsonLd) }}
       />
       <HomeClient
         products={products}

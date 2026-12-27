@@ -7,6 +7,15 @@ import {
   parsePollOptions,
   parseStringArray,
 } from "@/lib/home-types";
+import {
+  checkRateLimit,
+  csrfForbiddenResponse,
+  getClientIp,
+  rateLimitResponse,
+  safeServerError,
+  sanitizeRelativeOrHttpsUrl,
+  verifySameOrigin,
+} from "@/lib/security";
 
 export async function GET(req: Request) {
   try {
@@ -35,13 +44,15 @@ export async function GET(req: Request) {
 
     return NextResponse.json(pages);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/pages");
   }
 }
 
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -104,10 +115,7 @@ export async function POST(req: Request) {
         slug,
         title: String(title).trim(),
         badge: badge && String(badge).trim() ? String(badge).trim() : null,
-        coverImage:
-          coverImage && String(coverImage).trim()
-            ? String(coverImage).trim()
-            : null,
+        coverImage: coverImage ? sanitizeRelativeOrHttpsUrl(coverImage) : null,
         content: String(content).trim(),
         highlights: JSON.stringify(cleanHighlights),
         buttons: JSON.stringify(cleanButtons),
@@ -130,17 +138,29 @@ export async function POST(req: Request) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/pages");
   }
 }
 
 export async function PATCH(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     const body = await req.json();
 
     // ثبت رای کاربر در نظرسنجی صفحه اختصاصی
     if (body.action === "vote") {
+      const ip = getClientIp(req);
+      const rate = checkRateLimit(
+        `poll-vote:${String(body.pageId || "")}:${ip}`,
+        5,
+        15 * 60 * 1000
+      );
+      if (!rate.allowed) {
+        return rateLimitResponse(rate.retryAfterSec);
+      }
+
       const { pageId, optionId } = body;
       if (!pageId || !optionId) {
         return NextResponse.json(
@@ -300,14 +320,19 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json(updated);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    const status = message.includes("یافت نشد") ? 404 : 500;
-    return NextResponse.json({ error: message }, { status });
+    const message = error instanceof Error ? error.message : "";
+    if (message.includes("یافت نشد") || message.includes("معتبر نیست")) {
+      return NextResponse.json({ error: message }, { status: 404 });
+    }
+    return safeServerError(error, "PATCH /api/pages");
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -324,7 +349,6 @@ export async function DELETE(req: Request) {
     await prisma.campaignPage.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "DELETE /api/pages");
   }
 }

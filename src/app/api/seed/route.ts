@@ -2,11 +2,19 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CATEGORIES, PRODUCTS, STORE_CONFIG } from "@/data/mockData";
 import { isAdminAuthenticated } from "@/lib/session";
+import { safeServerError } from "@/lib/security";
 
 export async function GET() {
   try {
-    const existingCats = await prisma.category.count();
-    if (existingCats > 0 && !(await isAdminAuthenticated())) {
+    const [existingCats, existingUsers, existingOrders] = await Promise.all([
+      prisma.category.count(),
+      prisma.user.count(),
+      prisma.order.count(),
+    ]);
+    if (
+      (existingCats > 0 || existingUsers > 0 || existingOrders > 0) &&
+      !(await isAdminAuthenticated())
+    ) {
       return NextResponse.json(
         { success: false, error: "دسترسی غیرمجاز" },
         { status: 401 }
@@ -91,10 +99,6 @@ export async function GET() {
       message: "دیتابیس نرمی‌شاپ با موفقیت مقداردهی اولیه شد 🌸",
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    return safeServerError(error, "GET /api/seed");
   }
 }

@@ -6,6 +6,11 @@ import {
   isValidPostalCode,
   normalizeDigits,
 } from "@/lib/utils";
+import {
+  csrfForbiddenResponse,
+  safeServerError,
+  verifySameOrigin,
+} from "@/lib/security";
 
 export async function GET() {
   try {
@@ -18,13 +23,15 @@ export async function GET() {
     });
     return NextResponse.json(addresses);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/addresses");
   }
 }
 
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     const user = await getAuthenticatedUser();
     if (!user) {
       return NextResponse.json(
@@ -99,13 +106,15 @@ export async function POST(req: Request) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/addresses");
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     const user = await getAuthenticatedUser();
     if (!user) {
       return NextResponse.json({ error: "غیرمجاز" }, { status: 401 });
@@ -123,7 +132,6 @@ export async function DELETE(req: Request) {
     await prisma.address.deleteMany({ where: { id, userId: user.id } });
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "DELETE /api/addresses");
   }
 }

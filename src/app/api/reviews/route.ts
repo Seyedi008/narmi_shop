@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUser, isAdminAuthenticated } from "@/lib/session";
+import {
+  checkRateLimit,
+  csrfForbiddenResponse,
+  getClientIp,
+  rateLimitResponse,
+  safeServerError,
+  sanitizeRelativeOrHttpsUrl,
+  verifySameOrigin,
+} from "@/lib/security";
 
 // محاسبه و به‌روزرسانی خودکار میانگین امتیاز و تعداد نظرات تاییدشده محصول
 async function recalculateProductRating(productId: string) {
@@ -44,23 +53,45 @@ export async function GET(req: Request) {
 
     return NextResponse.json(reviews);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/reviews");
   }
 }
 
 // ثبت نظر جدید توسط کاربر (در انتظار تایید مدیر + تشخیص خریدار واقعی)
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
+
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`review-post:${ip}`, 6, 10 * 60 * 1000);
+    if (!rate.allowed) {
+      return rateLimitResponse(rate.retryAfterSec);
+    }
+
     const body = await req.json();
     const { productId, authorName, rating, comment, imageUrl } = body;
 
-    if (!productId || !authorName?.trim() || !comment?.trim()) {
+    const cleanAuthor = typeof authorName === "string" ? authorName.trim() : "";
+    const cleanComment = typeof comment === "string" ? comment.trim() : "";
+    if (!productId || !cleanAuthor || !cleanComment) {
       return NextResponse.json(
         { error: "نام و متن نظر الزامی است" },
         { status: 400 }
       );
     }
+
+    if (cleanAuthor.length > 80 || cleanComment.length > 1500) {
+      return NextResponse.json(
+        { error: "طول نام یا متن نظر بیش از حد مجاز است" },
+        { status: 400 }
+      );
+    }
+
+    const safeImageUrl = imageUrl
+      ? sanitizeRelativeOrHttpsUrl(imageUrl)
+      : null;
 
     const safeRating = Math.min(5, Math.max(1, Number(rating) || 5));
 
@@ -92,10 +123,10 @@ export async function POST(req: Request) {
       data: {
         productId,
         userId: user?.id ?? null,
-        authorName: String(authorName).trim(),
+        authorName: cleanAuthor,
         rating: safeRating,
-        comment: String(comment).trim(),
-        imageUrl: imageUrl || null,
+        comment: cleanComment,
+        imageUrl: safeImageUrl,
         isApproved: false,
         isVerifiedBuyer,
       },
@@ -103,14 +134,17 @@ export async function POST(req: Request) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/reviews");
   }
 }
 
 // ویرایش نظر / تایید یا مخفی‌سازی / ثبت پاسخ مدیر / دکمه «مفید بود»
 export async function PATCH(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
+
     const body = await req.json();
     const { id, authorName, rating, comment, isApproved, adminReply, helpful } =
       body;
@@ -129,8 +163,22 @@ export async function PATCH(req: Request) {
       isApproved !== undefined ||
       adminReply !== undefined;
 
-    if (isAdminFieldUpdate && !(await isAdminAuthenticated())) {
-      return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+    if (isAdminFieldUpdate) {
+      if (!(await isAdminAuthenticated())) {
+        return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
+      }
+    } else if (helpful) {
+      const ip = getClientIp(req);
+      const rate = checkRateLimit(
+        `review-helpful:${id}:${ip}`,
+        3,
+        15 * 60 * 1000
+      );
+      if (!rate.allowed) {
+        return rateLimitResponse(rate.retryAfterSec);
+      }
+    } else {
+      return NextResponse.json({ error: "درخواست نامعتبر" }, { status: 400 });
     }
 
     const updated = await prisma.productReview.update({
@@ -154,14 +202,16 @@ export async function PATCH(req: Request) {
     }
     return NextResponse.json(updated);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "PATCH /api/reviews");
   }
 }
 
 // حذف نظر توسط ادمین
 export async function DELETE(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -179,7 +229,6 @@ export async function DELETE(req: Request) {
     await recalculateProductRating(deleted.productId);
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "DELETE /api/reviews");
   }
 }

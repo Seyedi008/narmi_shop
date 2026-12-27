@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdminAuthenticated } from "@/lib/session";
+import { safeServerError } from "@/lib/security";
 
 export async function GET() {
   try {
@@ -39,7 +40,6 @@ export async function GET() {
 
     return NextResponse.json(formatted);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/admin/users");
   }
 }

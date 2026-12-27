@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getDefaultStoreSettings } from "@/lib/store-data";
 import { isAdminAuthenticated } from "@/lib/session";
+import {
+  csrfForbiddenResponse,
+  safeServerError,
+  sanitizeRelativeOrHttpsUrl,
+  verifySameOrigin,
+} from "@/lib/security";
 
 export async function GET() {
   try {
@@ -11,13 +17,15 @@ export async function GET() {
 
     return NextResponse.json(settings ?? getDefaultStoreSettings());
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/settings");
   }
 }
 
 export async function PUT(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -52,9 +60,7 @@ export async function PUT(req: Request) {
         ? body.heroSubtitle.trim()
         : defaults.heroSubtitle;
     const heroImage =
-      typeof body.heroImage === "string" && body.heroImage.trim()
-        ? body.heroImage.trim()
-        : defaults.heroImage;
+      sanitizeRelativeOrHttpsUrl(body.heroImage) || defaults.heroImage;
 
     const updated = await prisma.storeSettings.upsert({
       where: { id: 1 },
@@ -82,7 +88,6 @@ export async function PUT(req: Request) {
     });
     return NextResponse.json(updated);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "PUT /api/settings");
   }
 }

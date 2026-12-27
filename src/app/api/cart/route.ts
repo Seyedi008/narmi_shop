@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUser } from "@/lib/session";
+import {
+  csrfForbiddenResponse,
+  safeServerError,
+  verifySameOrigin,
+} from "@/lib/security";
 
 async function loadFormattedUserCart(userId: string) {
   const rows = await prisma.cartItemDb.findMany({
@@ -73,13 +78,15 @@ export async function GET() {
     const items = await loadFormattedUserCart(user.id);
     return NextResponse.json({ authenticated: true, items });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/cart");
   }
 }
 
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     const user = await getAuthenticatedUser();
     if (!user) {
       return NextResponse.json(
@@ -155,13 +162,15 @@ export async function POST(req: Request) {
     const items = await loadFormattedUserCart(user.id);
     return NextResponse.json({ items });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/cart");
   }
 }
 
 export async function PATCH(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     const user = await getAuthenticatedUser();
     if (!user) {
       return NextResponse.json({ error: "غیرمجاز" }, { status: 401 });
@@ -203,13 +212,15 @@ export async function PATCH(req: Request) {
     const items = await loadFormattedUserCart(user.id);
     return NextResponse.json({ items });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "PATCH /api/cart");
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     const user = await getAuthenticatedUser();
     if (!user) {
       return NextResponse.json({ error: "غیرمجاز" }, { status: 401 });
@@ -230,7 +241,6 @@ export async function DELETE(req: Request) {
     const items = await loadFormattedUserCart(user.id);
     return NextResponse.json({ items });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "DELETE /api/cart");
   }
 }

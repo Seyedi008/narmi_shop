@@ -7,6 +7,7 @@ import { getProductDetailServer } from "@/lib/store-data";
 import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
+  safeJsonLd,
   toAbsoluteUrl,
 } from "@/lib/seo";
 
@@ -122,11 +123,11 @@ async function ProductDetailLoader({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(productJsonLd) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
       />
       <ProductDetailClient
         product={detail.product}

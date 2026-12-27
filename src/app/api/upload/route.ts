@@ -2,11 +2,52 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
+import { getAuthenticatedUser, isAdminAuthenticated } from "@/lib/session";
+import {
+  checkRateLimit,
+  csrfForbiddenResponse,
+  detectImageTypeFromBytes,
+  getClientIp,
+  rateLimitResponse,
+  safeServerError,
+  verifySameOrigin,
+} from "@/lib/security";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5MB
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
 
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
+
+    const [isAdmin, user] = await Promise.all([
+      isAdminAuthenticated(),
+      getAuthenticatedUser(),
+    ]);
+    if (!isAdmin && !user) {
+      return NextResponse.json(
+        { error: "برای آپلود تصویر ابتدا وارد حساب کاربری خود شوید" },
+        { status: 401 }
+      );
+    }
+
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(
+      `upload:${isAdmin ? "admin" : user?.id || ip}:${ip}`,
+      isAdmin ? 60 : 12,
+      5 * 60 * 1000
+    );
+    if (!rate.allowed) {
+      return rateLimitResponse(rate.retryAfterSec);
+    }
+
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
 
@@ -17,19 +58,31 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!file.type || !file.type.startsWith("image/")) {
+    if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
       return NextResponse.json(
-        { error: "فقط فایل‌های تصویری مجاز هستند" },
+        { error: "حجم تصویر باید بین ۱ بایت تا ۵ مگابایت باشد" },
         { status: 400 }
       );
     }
 
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (file.type && !ALLOWED_MIME_TYPES.has(file.type.toLowerCase())) {
       return NextResponse.json(
-        { error: "حجم تصویر نباید بیشتر از ۵ مگابایت باشد" },
+        { error: "فقط فرمت‌های تصویری JPG، PNG، WebP و GIF مجاز هستند" },
         { status: 400 }
       );
     }
+
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+    const detected = detectImageTypeFromBytes(new Uint8Array(buffer));
+    if (!detected) {
+      return NextResponse.json(
+        { error: "محتوای فایل معتبر نیست (فقط تصاویر واقعی JPG/PNG/WebP/GIF مجاز هستند)" },
+        { status: 400 }
+      );
+    }
+
+    const safeFileName = `narmi-${Date.now()}-${crypto.randomBytes(6).toString("hex")}${detected.ext}`;
 
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;
@@ -45,8 +98,9 @@ export async function POST(req: Request) {
         .update(signatureString)
         .digest("hex");
 
+      const sanitizedBlob = new Blob([buffer], { type: detected.mime });
       const cloudFormData = new FormData();
-      cloudFormData.append("file", file);
+      cloudFormData.append("file", sanitizedBlob, safeFileName);
       cloudFormData.append("api_key", apiKey);
       cloudFormData.append("timestamp", timestamp);
       cloudFormData.append("folder", folder);
@@ -62,26 +116,23 @@ export async function POST(req: Request) {
 
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok) {
-        throw new Error(uploadData.error?.message || "خطا در آپلود به کلودینری");
+        console.error("Cloudinary upload failed:", uploadData?.error?.message);
+        return NextResponse.json(
+          { error: "خطا در آپلود تصویر روی سرور ذخیره‌سازی" },
+          { status: 502 }
+        );
       }
 
       return NextResponse.json({ url: uploadData.secure_url });
     }
 
     // حالت پشتیبان لوکال (اگر کلید کلودینری ست نشده باشد)
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
     const uploadDir = path.join(process.cwd(), "public", "uploads");
     await mkdir(uploadDir, { recursive: true });
+    await writeFile(path.join(uploadDir, safeFileName), buffer);
 
-    const ext = path.extname(file.name) || ".webp";
-    const fileName = `narmi-${Date.now()}${ext}`;
-    await writeFile(path.join(uploadDir, fileName), buffer);
-
-    return NextResponse.json({ url: `/uploads/${fileName}` });
+    return NextResponse.json({ url: `/uploads/${safeFileName}` });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "خطا در آپلود تصویر";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/upload");
   }
 }

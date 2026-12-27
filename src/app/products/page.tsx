@@ -4,7 +4,7 @@ import { cacheLife } from "next/cache";
 import ProductsClient from "@/components/product/ProductsClient";
 import { prisma } from "@/lib/prisma";
 import { getStoreCatalogServer } from "@/lib/store-data";
-import { buildBreadcrumbJsonLd } from "@/lib/seo";
+import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
 
 async function getCategoryMeta(slug: string) {
   "use cache";
@@ -103,7 +103,7 @@ async function ProductsData() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
       />
       <ProductsClient
         initialProducts={products}

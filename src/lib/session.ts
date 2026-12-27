@@ -4,17 +4,26 @@ import { prisma } from "@/lib/prisma";
 
 export const USER_SESSION_COOKIE = "narmi_user_session";
 export const ADMIN_SESSION_COOKIE = "narmi_admin_session";
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 function getSecret(): string {
-  return (
+  const raw =
     process.env.SESSION_SECRET ||
     process.env.ADMIN_PASSWORD ||
     process.env.DATABASE_URL ||
-    "narmi-shop-fallback-secret-2026"
-  );
+    "narmi-shop-fallback-secret-2026";
+  return crypto
+    .createHmac("sha256", raw)
+    .update("narmi-session-key-v2")
+    .digest("hex");
 }
 
-export function signToken(payload: string): string {
+export function signToken(
+  subject: string,
+  ttlSeconds = SESSION_TTL_SECONDS
+): string {
+  const expiresAt = Date.now() + ttlSeconds * 1000;
+  const payload = `v2:${subject}:${expiresAt}`;
   const sig = crypto
     .createHmac("sha256", getSecret())
     .update(payload)
@@ -41,7 +50,20 @@ export function verifySignedToken(token: string | undefined): string | null {
   if (sigBuf.length !== expectedBuf.length) return null;
   if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
 
-  return payload;
+  // Enforce versioned format & server-side expiration: v2:<subject>:<expiresAt>
+  if (!payload.startsWith("v2:")) return null;
+  const lastColon = payload.lastIndexOf(":");
+  if (lastColon <= 3) return null;
+
+  const subject = payload.slice(3, lastColon);
+  const expStr = payload.slice(lastColon + 1);
+  const expiresAt = Number(expStr);
+
+  if (!subject || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return null;
+  }
+
+  return subject;
 }
 
 export async function getAuthenticatedUser() {

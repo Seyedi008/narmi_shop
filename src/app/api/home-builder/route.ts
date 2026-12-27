@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { isAdminAuthenticated } from "@/lib/session";
 import { DEFAULT_HOME_SECTIONS_SEED } from "@/lib/home-types";
 import { getDefaultStoreSettings } from "@/lib/store-data";
+import {
+  csrfForbiddenResponse,
+  safeServerError,
+  verifySameOrigin,
+} from "@/lib/security";
 
 export async function GET(req: Request) {
   try {
@@ -64,13 +69,15 @@ export async function GET(req: Request) {
       showHero: settings?.showHero ?? true,
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/home-builder");
   }
 }
 
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -167,13 +174,15 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ error: "نوع عملیات نامعتبر است" }, { status: 400 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/home-builder");
   }
 }
 
 export async function PATCH(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -304,13 +313,15 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json({ error: "درخواست نامعتبر" }, { status: 400 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "PATCH /api/home-builder");
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -338,7 +349,6 @@ export async function DELETE(req: Request) {
 
     return NextResponse.json({ error: "نوع نامعتبر" }, { status: 400 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "DELETE /api/home-builder");
   }
 }

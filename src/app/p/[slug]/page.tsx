@@ -4,7 +4,7 @@ import { cacheLife } from "next/cache";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import CampaignPageClient from "@/components/pages/CampaignPageClient";
-import { buildBreadcrumbJsonLd, toAbsoluteUrl } from "@/lib/seo";
+import { buildBreadcrumbJsonLd, safeJsonLd, toAbsoluteUrl } from "@/lib/seo";
 import { CampaignPageItem } from "@/lib/home-types";
 
 async function getCampaignMeta(slug: string) {
@@ -114,7 +114,7 @@ async function CampaignPageData({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbJsonLd),
+          __html: safeJsonLd(breadcrumbJsonLd),
         }}
       />
       <CampaignPageClient page={serialized} />

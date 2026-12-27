@@ -169,6 +169,10 @@ export function buildProductJsonLd(
   return jsonLd;
 }
 
+export function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export function buildFaqJsonLd(
   faqs: Array<{ question: string; answer: string }>
 ) {

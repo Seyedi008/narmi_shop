@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUser } from "@/lib/session";
+import {
+  csrfForbiddenResponse,
+  safeServerError,
+  verifySameOrigin,
+} from "@/lib/security";
 
 export async function GET() {
   try {
@@ -20,13 +25,15 @@ export async function GET() {
       wishlist: rows.map((r) => r.productId),
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/wishlist");
   }
 }
 
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     const user = await getAuthenticatedUser();
     if (!user) {
       return NextResponse.json({ error: "غیرمجاز" }, { status: 401 });
@@ -91,7 +98,6 @@ export async function POST(req: Request) {
       wishlist: rows.map((r) => r.productId),
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/wishlist");
   }
 }

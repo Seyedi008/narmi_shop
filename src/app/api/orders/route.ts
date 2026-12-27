@@ -8,6 +8,14 @@ import {
   isValidPostalCode,
   normalizeDigits,
 } from "@/lib/utils";
+import {
+  checkRateLimit,
+  csrfForbiddenResponse,
+  getClientIp,
+  rateLimitResponse,
+  safeServerError,
+  verifySameOrigin,
+} from "@/lib/security";
 
 const ALLOWED_ORDER_STATUSES = [
   "registered",
@@ -103,13 +111,16 @@ export async function GET(req: Request) {
 
     return NextResponse.json(orders);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/orders");
   }
 }
 
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
+
     const body = await req.json();
 
     // ثبت فروش / سفارش دستی توسط مدیر (مثلاً فروش از بله، اینستاگرام یا حضوری)
@@ -316,6 +327,16 @@ export async function POST(req: Request) {
       );
     }
 
+    const ip = getClientIp(req);
+    const orderRate = checkRateLimit(
+      `order-create:${user.id}:${ip}`,
+      10,
+      15 * 60 * 1000
+    );
+    if (!orderRate.allowed) {
+      return rateLimitResponse(orderRate.retryAfterSec);
+    }
+
     const {
       customerName,
       phone,
@@ -513,21 +534,26 @@ export async function POST(req: Request) {
     return NextResponse.json(createdOrder, { status: 201 });
   } catch (error: unknown) {
     const message =
-      error instanceof Error ? error.message : "خطا در ثبت سفارش";
-    const status =
+      error instanceof Error ? error.message : "";
+    const isClientBusinessError =
       message.includes("موجودی") ||
       message.includes("موجود نیست") ||
       message.includes("کد تخفیف") ||
       message.includes("خرید اول") ||
-      message.includes("حداقل مبلغ")
-        ? 400
-        : 500;
-    return NextResponse.json({ error: message }, { status });
+      message.includes("حداقل مبلغ");
+    if (isClientBusinessError) {
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+    return safeServerError(error, "POST /api/orders");
   }
 }
 
 export async function PATCH(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
+
     const body = await req.json();
     const { id, status, trackingCode, userCancel } = body;
 
@@ -642,13 +668,15 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json(updated);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "PATCH /api/orders");
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -731,7 +759,6 @@ export async function DELETE(req: Request) {
       deletedCount: result.deletedCount,
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "DELETE /api/orders");
   }
 }

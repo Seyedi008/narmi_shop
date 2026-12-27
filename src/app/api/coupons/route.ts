@@ -2,6 +2,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUser, isAdminAuthenticated } from "@/lib/session";
 import { validateAndCalculateCoupon } from "@/lib/coupons";
+import {
+  checkRateLimit,
+  csrfForbiddenResponse,
+  getClientIp,
+  rateLimitResponse,
+  safeServerError,
+  verifySameOrigin,
+} from "@/lib/security";
 
 export async function GET(req: Request) {
   try {
@@ -9,6 +17,12 @@ export async function GET(req: Request) {
     const code = searchParams.get("code");
 
     if (code !== null) {
+      const ip = getClientIp(req);
+      const rate = checkRateLimit(`coupon-check:${ip}`, 20, 10 * 60 * 1000);
+      if (!rate.allowed) {
+        return rateLimitResponse(rate.retryAfterSec);
+      }
+
       const subtotal = Math.max(0, Number(searchParams.get("subtotal")) || 0);
       const user = await getAuthenticatedUser();
       const result = await validateAndCalculateCoupon(
@@ -29,13 +43,15 @@ export async function GET(req: Request) {
     });
     return NextResponse.json(coupons);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "GET /api/coupons");
   }
 }
 
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -99,13 +115,15 @@ export async function POST(req: Request) {
 
     return NextResponse.json(created, { status: 201 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/coupons");
   }
 }
 
 export async function PATCH(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -127,13 +145,15 @@ export async function PATCH(req: Request) {
     });
     return NextResponse.json(updated);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "PATCH /api/coupons");
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
     if (!(await isAdminAuthenticated())) {
       return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 401 });
     }
@@ -150,7 +170,6 @@ export async function DELETE(req: Request) {
     await prisma.discountCode.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "خطای سرور";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "DELETE /api/coupons");
   }
 }

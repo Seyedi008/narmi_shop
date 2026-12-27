@@ -7,6 +7,14 @@ import {
   setUserSessionCookie,
 } from "@/lib/session";
 import { isValidIranPhone, normalizeDigits, validateUsername } from "@/lib/utils";
+import {
+  checkRateLimit,
+  csrfForbiddenResponse,
+  getClientIp,
+  rateLimitResponse,
+  safeServerError,
+  verifySameOrigin,
+} from "@/lib/security";
 
 function hashPassword(password: string) {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -39,13 +47,37 @@ export async function GET() {
 // ورود (login) یا ثبت‌نام (register)
 export async function POST(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
+
+    const ip = getClientIp(req);
     const body = await req.json();
     const { action, fullName, username, phone, password, identifier } = body;
 
     if (action === "register") {
+      const regRate = checkRateLimit(`auth-reg:${ip}`, 6, 15 * 60 * 1000);
+      if (!regRate.allowed) {
+        return rateLimitResponse(regRate.retryAfterSec);
+      }
+
       if (!fullName?.trim() || !username || !phone?.trim() || !password) {
         return NextResponse.json(
           { error: "لطفاً تمام فیلدها را تکمیل کنید" },
+          { status: 400 }
+        );
+      }
+
+      if (String(fullName).trim().length > 80) {
+        return NextResponse.json(
+          { error: "نام و نام خانوادگی نباید بیشتر از ۸۰ کاراکتر باشد" },
+          { status: 400 }
+        );
+      }
+
+      if (String(password).length > 128) {
+        return NextResponse.json(
+          { error: "رمز عبور بیش از حد طولانی است" },
           { status: 400 }
         );
       }
@@ -105,11 +137,16 @@ export async function POST(req: Request) {
     }
 
     // action === "login"
+    const loginRate = checkRateLimit(`auth-login:${ip}`, 12, 15 * 60 * 1000);
+    if (!loginRate.allowed) {
+      return rateLimitResponse(loginRate.retryAfterSec);
+    }
+
     const loginKey = normalizeDigits(
       String(identifier || username || phone || "").trim()
     ).toLowerCase();
 
-    if (!loginKey || !password) {
+    if (!loginKey || !password || String(password).length > 128) {
       return NextResponse.json(
         { error: "نام کاربری/موبایل و رمز عبور الزامی است" },
         { status: 400 }
@@ -140,14 +177,15 @@ export async function POST(req: Request) {
       },
     });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "خطا در پردازش درخواست";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "POST /api/auth");
   }
 }
 
 // خروج از حساب کاربری
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  if (!verifySameOrigin(req)) {
+    return csrfForbiddenResponse();
+  }
   await clearUserSessionCookie();
   return NextResponse.json({ success: true });
 }
@@ -155,6 +193,10 @@ export async function DELETE() {
 // ویرایش اطلاعات حساب کاربری (PATCH)
 export async function PATCH(req: Request) {
   try {
+    if (!verifySameOrigin(req)) {
+      return csrfForbiddenResponse();
+    }
+
     const user = await getAuthenticatedUser();
     if (!user) {
       return NextResponse.json(
@@ -163,12 +205,22 @@ export async function PATCH(req: Request) {
       );
     }
 
+    const ip = getClientIp(req);
+    const patchRate = checkRateLimit(
+      `auth-patch:${user.id}:${ip}`,
+      10,
+      15 * 60 * 1000
+    );
+    if (!patchRate.allowed) {
+      return rateLimitResponse(patchRate.retryAfterSec);
+    }
+
     const body = await req.json();
     const { fullName, phone, newPassword } = body;
 
-    if (!fullName?.trim() || !phone?.trim()) {
+    if (!fullName?.trim() || !phone?.trim() || String(fullName).trim().length > 80) {
       return NextResponse.json(
-        { error: "نام و شماره موبایل الزامی است" },
+        { error: "نام معتبر و شماره موبایل الزامی است" },
         { status: 400 }
       );
     }
@@ -201,13 +253,14 @@ export async function PATCH(req: Request) {
     };
 
     if (newPassword && String(newPassword).trim().length > 0) {
-      if (String(newPassword).trim().length < 6) {
+      const trimmedNew = String(newPassword).trim();
+      if (trimmedNew.length < 6 || trimmedNew.length > 128) {
         return NextResponse.json(
-          { error: "رمز عبور جدید باید حداقل ۶ کاراکتر باشد" },
+          { error: "رمز عبور جدید باید بین ۶ تا ۱۲۸ کاراکتر باشد" },
           { status: 400 }
         );
       }
-      dataToUpdate.password = hashPassword(String(newPassword).trim());
+      dataToUpdate.password = hashPassword(trimmedNew);
     }
 
     const updated = await prisma.user.update({
@@ -218,8 +271,6 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json({ user: updated });
   } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "خطا در ویرایش اطلاعات";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeServerError(error, "PATCH /api/auth");
   }
 }
