@@ -262,7 +262,7 @@ export default function HomeClient({
                 <ChevronLeft className="h-4 w-4" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               {list.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -289,7 +289,7 @@ export default function HomeClient({
             key={section.id}
             className="mx-auto w-[94%] max-w-[1440px] mt-14"
           >
-            <div className="rounded-[24px] bg-gradient-to-l from-[#FFF9F9] to-[#FBDDE5]/60 p-6 sm:p-8 border border-[#FBDDE5] shadow-narmi">
+            <div className="rounded-[24px] bg-gradient-to-l from-[#FFF9F9] to-[#FBDDE5]/60 p-4 sm:p-8 border border-[#FBDDE5] shadow-narmi">
               <div className="mb-6 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EF7FA3] text-white shadow-narmi">
@@ -314,7 +314,7 @@ export default function HomeClient({
                   <ChevronLeft className="h-4 w-4" />
                 </Link>
               </div>
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
                 {list.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -360,7 +360,7 @@ export default function HomeClient({
                 <ChevronLeft className="h-4 w-4" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               {list.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -403,7 +403,7 @@ export default function HomeClient({
                 <ChevronLeft className="h-4 w-4" />
               </Link>
             </div>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               {list.map((product) => (
                 <ProductCard
                   key={product.id}

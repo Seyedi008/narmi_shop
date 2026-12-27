@@ -79,7 +79,7 @@ function ProductsSkeleton() {
       <div className="h-20 border-b border-[#FBDDE5] bg-[#FFF9F9]" />
       <main className="flex-1 mx-auto w-[94%] max-w-[1440px] py-8 space-y-6">
         <div className="h-28 rounded-[20px] bg-[#FFF9F9] border border-[#FBDDE5] animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}

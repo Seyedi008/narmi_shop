@@ -934,14 +934,14 @@ function AccountContent() {
                     </Link>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
                     {wishlistProducts.map((p) => {
                       const v0 =
                         p.variants.find((v) => v.stock > 0) || p.variants[0];
                       return (
                         <div
                           key={p.id}
-                          className="rounded-2xl bg-white p-3.5 border border-[#FBDDE5] space-y-2.5"
+                          className="rounded-2xl bg-white p-2.5 sm:p-3.5 border border-[#FBDDE5] space-y-2 sm:space-y-2.5"
                         >
                           <Link
                             href={`/product/${p.slug}`}
