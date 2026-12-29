@@ -206,7 +206,15 @@ export default function HomeClient({
                 </div>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <div
+              className={`grid grid-cols-2 gap-4 sm:grid-cols-3 ${
+                categories.length >= 6 && categories.length % 6 === 0
+                  ? "lg:grid-cols-6"
+                  : categories.length % 4 === 0
+                  ? "lg:grid-cols-4"
+                  : "lg:grid-cols-5"
+              }`}
+            >
               {categories.map((cat) => (
                 <Link
                   key={cat.id}
@@ -902,15 +910,13 @@ export default function HomeClient({
 
                         {/* تصویر ثابت‌اندازه در حالت کنار متن */}
                         <div className="relative mx-auto w-full h-[185px] sm:h-[210px] lg:h-[340px]">
-                          <div className="relative h-full w-full overflow-hidden rounded-[20px] bg-gradient-to-tr from-[#FBDDE5] to-[#FFF9F9] shadow-narmi border border-[#FBDDE5]">
+                          <div className="relative h-full w-full overflow-hidden rounded-[20px] bg-gradient-to-tr from-[#FFF1F3] to-[#FFF9F9] shadow-narmi border border-[#FBDDE5]">
                             <img
                               src={sl.image || "/images/hero.jpg"}
                               alt={sl.title}
                               fetchPriority={idx === 0 ? "high" : "auto"}
                               decoding="async"
-                              className={`h-full w-full object-cover transition-transform duration-[4500ms] ease-out ${
-                                isActive ? "scale-[1.03]" : "scale-100"
-                              }`}
+                              className="h-full w-full object-contain p-1 transition-transform duration-700 ease-out"
                               onError={(e) => {
                                 e.currentTarget.src = "/images/logo.png";
                               }}
@@ -990,7 +996,7 @@ export default function HomeClient({
         {sections.map((section) => renderSection(section))}
       </main>
 
-      <Footer />
+      <Footer initialCategories={categories} />
     </div>
   );
 }

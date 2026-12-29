@@ -173,6 +173,15 @@ export function safeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
+export function stripTrailingBrandTitle(title: string): string {
+  return title
+    .replace(
+      /\s*[|\-–—]\s*(?:فروشگاه\s+)?(?:نرمی[\s\u200c]*شاپ|narmi\s*shop)\s*$/i,
+      ""
+    )
+    .trim();
+}
+
 export function buildFaqJsonLd(
   faqs: Array<{ question: string; answer: string }>
 ) {

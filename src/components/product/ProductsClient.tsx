@@ -269,7 +269,7 @@ export default function ProductsClient({
           </div>
 
           {/* ردیف دوم فیلتر: جستجو و بازه قیمت */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[#FBDDE5]/60 text-xs">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2.5 pt-2 border-t border-[#FBDDE5]/60 text-xs">
             <input
               type="text"
               value={searchQuery}
@@ -278,7 +278,7 @@ export default function ProductsClient({
                 setCurrentPage(1);
               }}
               placeholder="جستجو در عنوان یا توضیحات..."
-              className="flex-1 min-w-[200px] rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
+              className="col-span-2 sm:flex-1 sm:min-w-[200px] rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
             />
             <input
               type="number"
@@ -289,7 +289,7 @@ export default function ProductsClient({
                 setCurrentPage(1);
               }}
               placeholder="حداقل قیمت (تومان)"
-              className="w-40 rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
+              className="w-full sm:w-40 rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
             />
             <input
               type="number"
@@ -300,7 +300,7 @@ export default function ProductsClient({
                 setCurrentPage(1);
               }}
               placeholder="حداکثر قیمت (تومان)"
-              className="w-40 rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
+              className="w-full sm:w-40 rounded-xl bg-[#FFF1F3] px-3 py-2 border border-[#FBDDE5] focus:border-[#EF7FA3] focus:outline-none"
             />
           </div>
         </div>
@@ -381,7 +381,7 @@ export default function ProductsClient({
 
         <TrustBar />
       </main>
-      <Footer />
+      <Footer initialCategories={initialCategories} />
     </div>
   );
 }

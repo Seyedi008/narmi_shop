@@ -445,10 +445,12 @@ export default function ProductDetailClient({
               </h1>
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF1F3] px-2.5 py-1 font-bold text-[#5A4A50] border border-[#FBDDE5]">
-                  <Star className="h-3.5 w-3.5 fill-[#F2B84B] text-[#F2B84B]" />
-                  <span>{toPersianDigits(avgRating)}</span>
-                </div>
+                {reviews.length > 0 && (
+                  <div className="inline-flex items-center gap-1 rounded-full bg-[#FFF1F3] px-2.5 py-1 font-bold text-[#5A4A50] border border-[#FBDDE5]">
+                    <Star className="h-3.5 w-3.5 fill-[#F2B84B] text-[#F2B84B]" />
+                    <span>{toPersianDigits(avgRating)}</span>
+                  </div>
+                )}
 
                 <button
                   type="button"
@@ -1160,7 +1162,7 @@ export default function ProductDetailClient({
         </div>
       </div>
 
-      <Footer />
+      <Footer extraMobileBottomPadding />
     </div>
   );
 }

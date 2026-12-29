@@ -95,7 +95,7 @@ export async function getStoreCatalogServer(): Promise<{
         images: { orderBy: { order: "asc" } },
         variants: {
           where: { NOT: { colorHex: "__archived__" } },
-          orderBy: { id: "asc" },
+          orderBy: [{ colorHex: "asc" }, { id: "asc" }],
         },
       },
       orderBy: { createdAt: "desc" },
@@ -138,15 +138,24 @@ export async function getStoreCatalogServer(): Promise<{
     rating: p.rating,
     reviewCount: p.reviewCount,
     images: p.images.map((img) => img.url),
-    variants: p.variants.map((v) => ({
-      id: v.id,
-      colorName: v.colorName,
-      colorHex: v.colorHex,
-      size: v.size as ProductItem["variants"][number]["size"],
-      price: v.price,
-      originalPrice: v.originalPrice ?? undefined,
-      stock: v.stock,
-    })),
+    variants: [...p.variants]
+      .sort((a, b) => {
+        const na = Number(a.colorHex);
+        const nb = Number(b.colorHex);
+        if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) {
+          return na - nb;
+        }
+        return 0;
+      })
+      .map((v) => ({
+        id: v.id,
+        colorName: v.colorName,
+        colorHex: v.colorHex,
+        size: v.size as ProductItem["variants"][number]["size"],
+        price: v.price,
+        originalPrice: v.originalPrice ?? undefined,
+        stock: v.stock,
+      })),
   }));
 
   const categories: CategoryItem[] = dbCategories.map((c) => ({
@@ -228,7 +237,7 @@ export async function getProductDetailServer(slugParam: string): Promise<{
       images: { orderBy: { order: "asc" } },
       variants: {
         where: { NOT: { colorHex: "__archived__" } },
-        orderBy: { id: "asc" },
+        orderBy: [{ colorHex: "asc" }, { id: "asc" }],
       },
       reviews: {
         where: { isApproved: true },
@@ -259,15 +268,24 @@ export async function getProductDetailServer(slugParam: string): Promise<{
     rating: found.rating,
     reviewCount: found.reviewCount,
     images: found.images.map((img) => img.url),
-    variants: found.variants.map((v) => ({
-      id: v.id,
-      colorName: v.colorName,
-      colorHex: v.colorHex,
-      size: v.size as ProductItem["variants"][number]["size"],
-      price: v.price,
-      originalPrice: v.originalPrice ?? undefined,
-      stock: v.stock,
-    })),
+    variants: [...found.variants]
+      .sort((a, b) => {
+        const na = Number(a.colorHex);
+        const nb = Number(b.colorHex);
+        if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) {
+          return na - nb;
+        }
+        return 0;
+      })
+      .map((v) => ({
+        id: v.id,
+        colorName: v.colorName,
+        colorHex: v.colorHex,
+        size: v.size as ProductItem["variants"][number]["size"],
+        price: v.price,
+        originalPrice: v.originalPrice ?? undefined,
+        stock: v.stock,
+      })),
   };
 
   return {

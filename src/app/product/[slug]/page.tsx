@@ -8,6 +8,7 @@ import {
   buildBreadcrumbJsonLd,
   buildProductJsonLd,
   safeJsonLd,
+  stripTrailingBrandTitle,
   toAbsoluteUrl,
 } from "@/lib/seo";
 
@@ -46,7 +47,8 @@ export async function generateMetadata({
     };
   }
 
-  const title = prod.metaTitle || prod.title;
+  const rawTitle = prod.metaTitle || prod.title;
+  const title = stripTrailingBrandTitle(rawTitle) || prod.title;
   const description = prod.metaDescription || prod.shortDesc;
   const canonicalPath = `/product/${encodeURIComponent(prod.slug)}`;
   const ogImage = prod.images[0]?.url

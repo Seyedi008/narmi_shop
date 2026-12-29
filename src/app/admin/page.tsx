@@ -1543,6 +1543,42 @@ export default function AdminPage() {
                               className="hidden"
                             />
                           </label>
+                          {models.length > 1 && (
+                            <select
+                              value=""
+                              aria-label="جابه‌جایی عکس با مدل دیگر"
+                              onChange={(e) => {
+                                const targetIdx = Number(e.target.value);
+                                if (Number.isNaN(targetIdx) || targetIdx === idx) {
+                                  return;
+                                }
+                                setModels((prev) => {
+                                  const next = [...prev];
+                                  const currentImg = next[idx].image;
+                                  next[idx] = {
+                                    ...next[idx],
+                                    image: next[targetIdx].image,
+                                  };
+                                  next[targetIdx] = {
+                                    ...next[targetIdx],
+                                    image: currentImg,
+                                  };
+                                  return next;
+                                });
+                              }}
+                              className="rounded-lg bg-white px-2.5 py-2 text-[11px] font-bold text-[#7A3550] border border-[#FBDDE5] cursor-pointer"
+                            >
+                              <option value="">جابه‌جایی عکس با...</option>
+                              {models.map((other, oIdx) =>
+                                oIdx !== idx ? (
+                                  <option key={oIdx} value={oIdx}>
+                                    {other.name.trim() ||
+                                      `مدل ${toPersianDigits(oIdx + 1)}`}
+                                  </option>
+                                ) : null
+                              )}
+                            </select>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">

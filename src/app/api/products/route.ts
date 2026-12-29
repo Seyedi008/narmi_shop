@@ -48,30 +48,40 @@ export async function GET() {
         images: { orderBy: { order: "asc" } },
         variants: {
           where: { NOT: { colorHex: "__archived__" } },
-          orderBy: { id: "asc" },
+          orderBy: [{ colorHex: "asc" }, { id: "asc" }],
         },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    const formatted = products.map((p) => ({
-      id: p.id,
-      title: p.title,
-      slug: p.slug,
-      categorySlug: p.category.slug,
-      categoryName: p.category.name,
-      shortDesc: p.shortDesc,
-      description: p.description,
-      material: p.material,
-      washCare: p.washCare,
-      badge: p.badge ?? undefined,
-      metaTitle: p.metaTitle ?? undefined,
-      metaDescription: p.metaDescription ?? undefined,
-      rating: p.rating,
-      reviewCount: p.reviewCount,
-      images: p.images.map((img) => img.url),
-      variants: p.variants,
-    }));
+    const formatted = products.map((p) => {
+      const sortedVariants = [...p.variants].sort((a, b) => {
+        const na = Number(a.colorHex);
+        const nb = Number(b.colorHex);
+        if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) {
+          return na - nb;
+        }
+        return 0;
+      });
+      return {
+        id: p.id,
+        title: p.title,
+        slug: p.slug,
+        categorySlug: p.category.slug,
+        categoryName: p.category.name,
+        shortDesc: p.shortDesc,
+        description: p.description,
+        material: p.material,
+        washCare: p.washCare,
+        badge: p.badge ?? undefined,
+        metaTitle: p.metaTitle ?? undefined,
+        metaDescription: p.metaDescription ?? undefined,
+        rating: p.rating,
+        reviewCount: p.reviewCount,
+        images: p.images.map((img) => img.url),
+        variants: sortedVariants,
+      };
+    });
 
     return NextResponse.json(formatted);
   } catch (error: unknown) {
@@ -450,7 +460,7 @@ export async function PUT(req: Request) {
           images: { orderBy: { order: "asc" } },
           variants: {
             where: { NOT: { colorHex: "__archived__" } },
-            orderBy: { id: "asc" },
+            orderBy: [{ colorHex: "asc" }, { id: "asc" }],
           },
         },
       });

@@ -18,7 +18,7 @@ async function loadFormattedUserCart(userId: string) {
               images: { orderBy: { order: "asc" } },
               variants: {
                 where: { NOT: { colorHex: "__archived__" } },
-                orderBy: { id: "asc" },
+                orderBy: [{ colorHex: "asc" }, { id: "asc" }],
               },
             },
           },

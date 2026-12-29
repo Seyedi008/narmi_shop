@@ -66,9 +66,21 @@ export function TrustBar() {
   );
 }
 
-export function Footer() {
+interface FooterProps {
+  initialCategories?: CategoryItem[];
+  extraMobileBottomPadding?: boolean;
+}
+
+export function Footer({
+  initialCategories,
+  extraMobileBottomPadding = false,
+}: FooterProps = {}) {
   const { storeSettings } = useCart();
-  const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
+  const [categories, setCategories] = useState<CategoryItem[]>(
+    initialCategories && initialCategories.length > 0
+      ? initialCategories
+      : CATEGORIES
+  );
 
   useEffect(() => {
     fetch("/api/categories")
@@ -80,7 +92,11 @@ export function Footer() {
   }, []);
 
   return (
-    <footer className="mt-16 border-t border-[#FBDDE5] bg-[#FFF9F9] pt-12 pb-24 lg:pb-8 text-[#5A4A50]">
+    <footer
+      className={`mt-16 border-t border-[#FBDDE5] bg-[#FFF9F9] pt-12 ${
+        extraMobileBottomPadding ? "pb-40" : "pb-24"
+      } lg:pb-8 text-[#5A4A50]`}
+    >
       <div className="mx-auto w-[94%] max-w-[1440px]">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
           {/* ستون ۱: معرفی برند */}

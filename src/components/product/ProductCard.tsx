@@ -91,10 +91,12 @@ export default function ProductCard({
         <div className="mt-2.5 sm:mt-3 space-y-1 px-0.5 sm:px-1">
           <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#75646B]">
             <span className="truncate">{product.categoryName}</span>
-            <span className="inline-flex items-center gap-0.5 font-semibold text-[#5A4A50] shrink-0">
-              <Star className="h-3 w-3 sm:h-3.5 sm:w-3.5 fill-[#F2B84B] text-[#F2B84B]" />
-              {toPersianDigits(product.rating)}
-            </span>
+            {product.reviewCount > 0 && (
+              <span className="inline-flex items-center gap-0.5 font-semibold text-[#5A4A50] shrink-0">
+                <Star className="h-3 w-3 sm:h-3.5 sm:w-3.5 fill-[#F2B84B] text-[#F2B84B]" />
+                {toPersianDigits(product.rating)}
+              </span>
+            )}
           </div>
 
           <Link

@@ -4,7 +4,11 @@ import { cacheLife } from "next/cache";
 import ProductsClient from "@/components/product/ProductsClient";
 import { prisma } from "@/lib/prisma";
 import { getStoreCatalogServer } from "@/lib/store-data";
-import { buildBreadcrumbJsonLd, safeJsonLd } from "@/lib/seo";
+import {
+  buildBreadcrumbJsonLd,
+  safeJsonLd,
+  stripTrailingBrandTitle,
+} from "@/lib/seo";
 
 async function getCategoryMeta(slug: string) {
   "use cache";
@@ -44,7 +48,9 @@ export async function generateMetadata({
   if (category && category !== "all") {
     const cat = await getCategoryMeta(category);
     if (cat) {
-      const title = cat.metaTitle || `${cat.name} | خرید آنلاین`;
+      const title =
+        stripTrailingBrandTitle(cat.metaTitle || `${cat.name} | خرید آنلاین`) ||
+        cat.name;
       const description =
         cat.metaDescription ||
         cat.description ||

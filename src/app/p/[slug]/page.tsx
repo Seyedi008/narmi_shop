@@ -4,7 +4,12 @@ import { cacheLife } from "next/cache";
 import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import CampaignPageClient from "@/components/pages/CampaignPageClient";
-import { buildBreadcrumbJsonLd, safeJsonLd, toAbsoluteUrl } from "@/lib/seo";
+import {
+  buildBreadcrumbJsonLd,
+  safeJsonLd,
+  stripTrailingBrandTitle,
+  toAbsoluteUrl,
+} from "@/lib/seo";
 import { CampaignPageItem } from "@/lib/home-types";
 
 async function getCampaignMeta(slug: string) {
@@ -42,7 +47,8 @@ export async function generateMetadata({
     };
   }
 
-  const title = page.metaTitle || page.title;
+  const title =
+    stripTrailingBrandTitle(page.metaTitle || page.title) || page.title;
   const description =
     page.metaDescription || page.content.replace(/\s+/g, " ").slice(0, 155);
   const canonicalPath = `/p/${encodeURIComponent(page.slug)}`;
