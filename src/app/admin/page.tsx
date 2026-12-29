@@ -46,6 +46,7 @@ import {
   CategoryItem,
 } from "@/data/mockData";
 import { useCart } from "@/context/CartContext";
+import { uploadImageAsWebP } from "@/lib/upload-client";
 import { formatPersianDate, formatPrice, toPersianDigits } from "@/lib/utils";
 
 interface ModelFormItem {
@@ -305,13 +306,12 @@ export default function AdminPage() {
     if (!file) return;
     setIsUploadingCatImg(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (res.ok && data.url) {
-        setCatImage(data.url);
-        showToast("تصویر دسته‌بندی آپلود شد 📸");
+      const result = await uploadImageAsWebP(file);
+      if (result.ok && result.url) {
+        setCatImage(result.url);
+        showToast("تصویر دسته‌بندی به WebP تبدیل و آپلود شد 📸");
+      } else {
+        showToast(result.error || "خطا در آپلود تصویر");
       }
     } finally {
       setIsUploadingCatImg(false);
@@ -425,17 +425,18 @@ export default function AdminPage() {
     if (!file) return;
     setUploadingModelIdx(idx);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (res.ok && data.url) {
+      const result = await uploadImageAsWebP(file);
+      if (result.ok && result.url) {
         setModels((prev) =>
-          prev.map((m, i) => (i === idx ? { ...m, image: data.url } : m))
+          prev.map((m, i) =>
+            i === idx ? { ...m, image: result.url as string } : m
+          )
         );
-        showToast(`تصویر مدل ${toPersianDigits(idx + 1)} آپلود شد 📸`);
+        showToast(
+          `تصویر مدل ${toPersianDigits(idx + 1)} به WebP تبدیل و آپلود شد 📸`
+        );
       } else {
-        showToast(data?.error || "خطا در آپلود تصویر");
+        showToast(result.error || "خطا در آپلود تصویر");
       }
     } finally {
       setUploadingModelIdx(null);
@@ -451,17 +452,11 @@ export default function AdminPage() {
     try {
       const uploadedUrls: string[] = [];
       for (const file of files) {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          body: formData,
-        });
-        const data = await res.json();
-        if (res.ok && data.url) {
-          uploadedUrls.push(data.url);
+        const result = await uploadImageAsWebP(file);
+        if (result.ok && result.url) {
+          uploadedUrls.push(result.url);
         } else {
-          showToast(data?.error || "خطا در آپلود یکی از تصاویر گالری");
+          showToast(result.error || "خطا در آپلود یکی از تصاویر گالری");
         }
       }
       if (uploadedUrls.length > 0) {

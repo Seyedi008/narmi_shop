@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { ProductItem } from "@/data/mockData";
 import { BlogPostItem, parseStringArray } from "@/lib/home-types";
+import { uploadImageAsWebP } from "@/lib/upload-client";
 import { formatPersianDate, toPersianDigits } from "@/lib/utils";
 
 interface AdminBlogPanelProps {
@@ -131,18 +132,13 @@ export default function AdminBlogPanel({
     if (!file) return;
     setUploadingCover(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (res.ok && data.url) {
-        setCoverImage(data.url);
-        showToast("تصویر کاور مقاله بارگذاری شد 📸");
+      const result = await uploadImageAsWebP(file);
+      if (result.ok && result.url) {
+        setCoverImage(result.url);
+        showToast("تصویر کاور مقاله به WebP تبدیل و بارگذاری شد 📸");
       } else {
-        showToast(data.error || "خطا در آپلود تصویر");
+        showToast(result.error || "خطا در آپلود تصویر");
       }
-    } catch {
-      showToast("خطا در آپلود تصویر");
     } finally {
       setUploadingCover(false);
     }

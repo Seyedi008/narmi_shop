@@ -41,6 +41,7 @@ import {
   parseStringArray,
 } from "@/lib/home-types";
 import { toPersianDigits } from "@/lib/utils";
+import { uploadImageAsWebP } from "@/lib/upload-client";
 
 interface HomeBuilderPanelProps {
   categories: CategoryItem[];
@@ -183,12 +184,9 @@ export default function HomeBuilderPanel({
   }, [categories, secCategorySlug]);
 
   const uploadImage = async (file: File): Promise<string | null> => {
-    const formData = new FormData();
-    formData.append("file", file);
-    const res = await fetch("/api/upload", { method: "POST", body: formData });
-    const data = await res.json().catch(() => null);
-    if (res.ok && data?.url) return data.url;
-    showToast(data?.error || "خطا در آپلود تصویر");
+    const result = await uploadImageAsWebP(file);
+    if (result.ok && result.url) return result.url;
+    showToast(result.error || "خطا در آپلود تصویر");
     return null;
   };
 

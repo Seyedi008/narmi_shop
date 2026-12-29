@@ -30,6 +30,7 @@ import {
   ProductReviewPublic,
 } from "@/lib/store-data";
 import { useCart } from "@/context/CartContext";
+import { uploadImageAsWebP } from "@/lib/upload-client";
 import { formatPrice, toPersianDigits } from "@/lib/utils";
 
 interface ProductDetailClientProps {
@@ -122,18 +123,13 @@ export default function ProductDetailClient({
     if (!file) return;
     setIsUploadingRevImg(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (res.ok && data.url) {
-        setRevImageUrl(data.url);
-        showToast("عکس تن‌خور/محصول شما بارگذاری شد 📸");
+      const result = await uploadImageAsWebP(file);
+      if (result.ok && result.url) {
+        setRevImageUrl(result.url);
+        showToast("عکس تن‌خور/محصول شما به WebP تبدیل و بارگذاری شد 📸");
       } else {
-        showToast(data?.error || "خطا در آپلود عکس");
+        showToast(result.error || "خطا در آپلود عکس");
       }
-    } catch {
-      showToast("خطا در ارتباط با سرور");
     } finally {
       setIsUploadingRevImg(false);
     }
