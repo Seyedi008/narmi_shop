@@ -85,21 +85,23 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
           {/* ستون ۱: معرفی برند */}
           <div className="space-y-4">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FBDDE5] to-[#EF7FA3] text-white">
+            <Link href="/" className="inline-flex items-center gap-3 group">
+              <img
+                src="/images/logo.png"
+                alt="لوگوی نرمی شاپ"
+                className="h-12 w-12 rounded-2xl object-cover border border-[#FBDDE5] shadow-narmi transition-transform duration-300 group-hover:scale-105"
+              />
+              <div className="flex flex-col">
                 <span
                   style={{ fontFamily: "var(--font-quicksand)" }}
-                  className="text-xl font-bold"
+                  className="text-xl font-bold leading-tight text-[#EF7FA3]"
                 >
-                  N
+                  Narmi Shop
+                </span>
+                <span className="text-[11px] font-bold text-[#7A3550]">
+                  فروشگاه تخصصی لباس راحتی
                 </span>
               </div>
-              <span
-                style={{ fontFamily: "var(--font-quicksand)" }}
-                className="text-xl font-bold text-[#EF7FA3]"
-              >
-                Narmi Shop
-              </span>
             </Link>
             <p className="text-sm leading-7 text-[#5A4A50]">
               نرمی و راحتی واقعی در خانه؛ مجموعه‌ای از لطیف‌ترین لباس‌های راحتی و
