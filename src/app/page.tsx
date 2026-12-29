@@ -45,8 +45,15 @@ function HomeSkeleton() {
 }
 
 async function HomeData() {
-  const { products, categories, settings, featuredReviews, slides, sections } =
-    await getStoreCatalogServer();
+  const {
+    products,
+    categories,
+    settings,
+    featuredReviews,
+    slides,
+    sections,
+    blogPosts,
+  } = await getStoreCatalogServer();
 
   const orgJsonLd = buildOrganizationJsonLd();
   const webSiteJsonLd = buildWebSiteJsonLd();
@@ -68,6 +75,7 @@ async function HomeData() {
         featuredReviews={featuredReviews}
         slides={slides}
         sections={sections}
+        blogPosts={blogPosts}
       />
     </>
   );

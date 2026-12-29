@@ -198,3 +198,41 @@ export function buildFaqJsonLd(
     })),
   };
 }
+
+export function buildArticleJsonLd(post: {
+  title: string;
+  excerpt: string;
+  slug: string;
+  coverImage?: string | null;
+  authorName?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}) {
+  const base = getSiteUrl();
+  const url = `${base}/blog/${encodeURIComponent(post.slug)}`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.excerpt,
+    url,
+    mainEntityOfPage: url,
+    image: post.coverImage
+      ? [toAbsoluteUrl(post.coverImage)]
+      : [`${base}/images/logo.png`],
+    author: {
+      "@type": "Organization",
+      name: post.authorName || "تحریریه نرمی‌شاپ",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "نرمی شاپ | Narmi Shop",
+      logo: {
+        "@type": "ImageObject",
+        url: `${base}/images/logo.png`,
+      },
+    },
+    ...(post.createdAt ? { datePublished: post.createdAt } : {}),
+    ...(post.updatedAt ? { dateModified: post.updatedAt } : {}),
+  };
+}

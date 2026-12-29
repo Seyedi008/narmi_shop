@@ -9,6 +9,8 @@ import {
   Star,
   CheckCircle2,
   ExternalLink,
+  BookOpen,
+  Clock,
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import { TrustBar, Footer } from "@/components/layout/TrustBarAndFooter";
@@ -17,6 +19,7 @@ import ProductShowcaseCarousel from "@/components/product/ProductShowcaseCarouse
 import { CategoryItem, ProductItem } from "@/data/mockData";
 import { StoreSettingsData, ProductReviewPublic } from "@/lib/store-data";
 import {
+  BlogPostItem,
   HeroSlideItem,
   HeroSlideTheme,
   HomeSectionItem,
@@ -153,6 +156,7 @@ interface HomeClientProps {
   >;
   slides: HeroSlideItem[];
   sections: HomeSectionItem[];
+  blogPosts?: BlogPostItem[];
 }
 
 export default function HomeClient({
@@ -162,6 +166,7 @@ export default function HomeClient({
   featuredReviews,
   slides,
   sections,
+  blogPosts = [],
 }: HomeClientProps) {
   const { addToCart } = useCart();
 
@@ -518,6 +523,83 @@ export default function HomeClient({
             ) : (
               content
             )}
+          </section>
+        );
+      }
+
+      case "blog_posts": {
+        const list = blogPosts.slice(0, limit);
+        if (list.length === 0) return null;
+        return (
+          <section
+            key={section.id}
+            className="mx-auto w-[94%] max-w-[1440px] mt-14"
+          >
+            <div className="mb-6 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold text-[#7A3550] flex items-center gap-2">
+                  <BookOpen className="h-5 w-5 text-[#EF7FA3]" />
+                  <span>{section.title}</span>
+                </h2>
+                {section.subtitle && (
+                  <p className="text-xs text-[#75646B] mt-1">
+                    {section.subtitle}
+                  </p>
+                )}
+              </div>
+              <Link
+                href="/blog"
+                className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-[#EF7FA3] hover:text-[#D9648A] shrink-0"
+              >
+                <span>مشاهده مجله</span>
+                <ChevronLeft className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((post) => (
+                <Link
+                  key={post.id}
+                  href={`/blog/${post.slug}`}
+                  className="group flex flex-col justify-between rounded-[22px] bg-[#FFF9F9] p-4 shadow-narmi border border-[#FBDDE5] hover:border-[#EF7FA3] narmi-card-lift hover:-translate-y-1"
+                >
+                  <div>
+                    <div className="aspect-[16/10] overflow-hidden rounded-[16px] bg-[#FFF1F3]">
+                      <img
+                        src={post.coverImage || "/images/hero.jpg"}
+                        alt={post.title}
+                        loading="eager"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        onError={(e) => {
+                          e.currentTarget.src = "/images/logo.png";
+                        }}
+                      />
+                    </div>
+                    <div className="mt-3 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-[#75646B]">
+                        <span className="rounded-full bg-[#FFF1F3] px-2.5 py-0.5 font-bold text-[#7A3550] border border-[#FBDDE5]">
+                          {post.category}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {toPersianDigits(post.readingTime)} دقیقه
+                        </span>
+                      </div>
+                      <h3 className="text-sm sm:text-base font-bold text-[#7A3550] group-hover:text-[#EF7FA3] transition-colors line-clamp-2 leading-snug">
+                        {post.title}
+                      </h3>
+                      <p className="text-xs leading-6 text-[#5A4A50] line-clamp-2">
+                        {post.excerpt}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-3 pt-2.5 border-t border-[#FBDDE5]/70 flex items-center justify-end text-[11px] font-bold text-[#EF7FA3]">
+                    <span>مطالعه مقاله</span>
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </div>
+                </Link>
+              ))}
+            </div>
           </section>
         );
       }

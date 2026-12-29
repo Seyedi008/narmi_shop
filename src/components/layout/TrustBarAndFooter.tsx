@@ -192,6 +192,14 @@ export function Footer({
               </li>
               <li>
                 <Link
+                  href="/blog"
+                  className="hover:text-[#EF7FA3] transition-colors"
+                >
+                  مجله و راهنمای خرید
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/about"
                   className="hover:text-[#EF7FA3] transition-colors"
                 >

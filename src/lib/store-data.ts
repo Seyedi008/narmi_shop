@@ -2,9 +2,11 @@ import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CategoryItem, ProductItem, STORE_CONFIG } from "@/data/mockData";
 import {
+  BlogPostItem,
   DEFAULT_HOME_SECTIONS_SEED,
   HeroSlideItem,
   HomeSectionItem,
+  parseStringArray,
 } from "@/lib/home-types";
 
 export interface StoreSettingsData {
@@ -78,6 +80,7 @@ export async function getStoreCatalogServer(): Promise<{
   >;
   slides: HeroSlideItem[];
   sections: HomeSectionItem[];
+  blogPosts: BlogPostItem[];
 }> {
   await connection();
 
@@ -88,6 +91,7 @@ export async function getStoreCatalogServer(): Promise<{
     dbReviews,
     dbSlides,
     dbSections,
+    dbBlogPosts,
   ] = await Promise.all([
     prisma.product.findMany({
       include: {
@@ -118,6 +122,13 @@ export async function getStoreCatalogServer(): Promise<{
     prisma.homeSection
       .findMany({
         orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      })
+      .catch(() => []),
+    prisma.blogPost
+      .findMany({
+        where: { isPublished: true },
+        orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+        take: 12,
       })
       .catch(() => []),
   ]);
@@ -217,7 +228,185 @@ export async function getStoreCatalogServer(): Promise<{
           ...s,
         }));
 
-  return { products, categories, settings, featuredReviews, slides, sections };
+  const blogPosts: BlogPostItem[] = dbBlogPosts.map((bp) => ({
+    id: bp.id,
+    slug: bp.slug,
+    title: bp.title,
+    excerpt: bp.excerpt,
+    content: bp.content,
+    coverImage: bp.coverImage,
+    category: bp.category,
+    readingTime: bp.readingTime,
+    authorName: bp.authorName,
+    tags: bp.tags,
+    relatedProductIds: bp.relatedProductIds,
+    isPublished: bp.isPublished,
+    isFeatured: bp.isFeatured,
+    metaTitle: bp.metaTitle,
+    metaDescription: bp.metaDescription,
+    createdAt: bp.createdAt.toISOString(),
+    updatedAt: bp.updatedAt.toISOString(),
+  }));
+
+  return {
+    products,
+    categories,
+    settings,
+    featuredReviews,
+    slides,
+    sections,
+    blogPosts,
+  };
+}
+
+export async function getBlogPostsServer(): Promise<BlogPostItem[]> {
+  await connection();
+  try {
+    const rows = await prisma.blogPost.findMany({
+      where: { isPublished: true },
+      orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+    });
+    return rows.map((bp) => ({
+      id: bp.id,
+      slug: bp.slug,
+      title: bp.title,
+      excerpt: bp.excerpt,
+      content: bp.content,
+      coverImage: bp.coverImage,
+      category: bp.category,
+      readingTime: bp.readingTime,
+      authorName: bp.authorName,
+      tags: bp.tags,
+      relatedProductIds: bp.relatedProductIds,
+      isPublished: bp.isPublished,
+      isFeatured: bp.isFeatured,
+      metaTitle: bp.metaTitle,
+      metaDescription: bp.metaDescription,
+      createdAt: bp.createdAt.toISOString(),
+      updatedAt: bp.updatedAt.toISOString(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function getBlogPostDetailServer(slugParam: string): Promise<{
+  post: BlogPostItem | null;
+  relatedProducts: ProductItem[];
+  morePosts: BlogPostItem[];
+}> {
+  await connection();
+  const decoded = decodeURIComponent(slugParam);
+  try {
+    const found = await prisma.blogPost.findFirst({
+      where: { slug: decoded, isPublished: true },
+    });
+    if (!found) {
+      return { post: null, relatedProducts: [], morePosts: [] };
+    }
+
+    const post: BlogPostItem = {
+      id: found.id,
+      slug: found.slug,
+      title: found.title,
+      excerpt: found.excerpt,
+      content: found.content,
+      coverImage: found.coverImage,
+      category: found.category,
+      readingTime: found.readingTime,
+      authorName: found.authorName,
+      tags: found.tags,
+      relatedProductIds: found.relatedProductIds,
+      isPublished: found.isPublished,
+      isFeatured: found.isFeatured,
+      metaTitle: found.metaTitle,
+      metaDescription: found.metaDescription,
+      createdAt: found.createdAt.toISOString(),
+      updatedAt: found.updatedAt.toISOString(),
+    };
+
+    const relatedIds = parseStringArray(found.relatedProductIds);
+    const [dbRelatedProducts, dbMorePosts] = await Promise.all([
+      relatedIds.length > 0
+        ? prisma.product.findMany({
+            where: { id: { in: relatedIds } },
+            include: {
+              category: true,
+              images: { orderBy: { order: "asc" } },
+              variants: {
+                where: { NOT: { colorHex: "__archived__" } },
+                orderBy: [{ colorHex: "asc" }, { id: "asc" }],
+              },
+            },
+          })
+        : Promise.resolve([]),
+      prisma.blogPost.findMany({
+        where: { isPublished: true, NOT: { id: found.id } },
+        orderBy: { createdAt: "desc" },
+        take: 3,
+      }),
+    ]);
+
+    const relatedProducts: ProductItem[] = dbRelatedProducts.map((p) => ({
+      id: p.id,
+      title: p.title,
+      slug: p.slug,
+      categorySlug: p.category.slug,
+      categoryName: p.category.name,
+      shortDesc: p.shortDesc,
+      description: p.description,
+      material: p.material,
+      washCare: p.washCare,
+      badge: p.badge ?? undefined,
+      metaTitle: p.metaTitle ?? undefined,
+      metaDescription: p.metaDescription ?? undefined,
+      rating: p.rating,
+      reviewCount: p.reviewCount,
+      images: p.images.map((img) => img.url),
+      variants: [...p.variants]
+        .sort((a, b) => {
+          const na = Number(a.colorHex);
+          const nb = Number(b.colorHex);
+          if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) {
+            return na - nb;
+          }
+          return 0;
+        })
+        .map((v) => ({
+          id: v.id,
+          colorName: v.colorName,
+          colorHex: v.colorHex,
+          size: v.size as ProductItem["variants"][number]["size"],
+          price: v.price,
+          originalPrice: v.originalPrice ?? undefined,
+          stock: v.stock,
+        })),
+    }));
+
+    const morePosts: BlogPostItem[] = dbMorePosts.map((bp) => ({
+      id: bp.id,
+      slug: bp.slug,
+      title: bp.title,
+      excerpt: bp.excerpt,
+      content: bp.content,
+      coverImage: bp.coverImage,
+      category: bp.category,
+      readingTime: bp.readingTime,
+      authorName: bp.authorName,
+      tags: bp.tags,
+      relatedProductIds: bp.relatedProductIds,
+      isPublished: bp.isPublished,
+      isFeatured: bp.isFeatured,
+      metaTitle: bp.metaTitle,
+      metaDescription: bp.metaDescription,
+      createdAt: bp.createdAt.toISOString(),
+      updatedAt: bp.updatedAt.toISOString(),
+    }));
+
+    return { post, relatedProducts, morePosts };
+  } catch {
+    return { post: null, relatedProducts: [], morePosts: [] };
+  }
 }
 
 export async function getProductDetailServer(slugParam: string): Promise<{

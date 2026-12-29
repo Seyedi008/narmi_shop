@@ -62,6 +62,9 @@ export default function HomeBuilderPanel({
   showToast,
 }: HomeBuilderPanelProps) {
   const [loading, setLoading] = useState(true);
+  const [builderTab, setBuilderTab] = useState<"slides" | "sections" | "pages">(
+    "slides"
+  );
   const [slides, setSlides] = useState<HeroSlideItem[]>([]);
   const [sections, setSections] = useState<HomeSectionItem[]>([]);
   const [pages, setPages] = useState<CampaignPageItem[]>([]);
@@ -700,8 +703,49 @@ export default function HomeBuilderPanel({
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      {/* نوار زیرتب‌های منظم برای جلوگیری از شلوغی */}
+      <div className="rounded-[20px] bg-[#FFF9F9] p-2.5 shadow-narmi border border-[#FBDDE5] flex flex-wrap items-center gap-2 text-xs font-bold">
+        <button
+          type="button"
+          onClick={() => setBuilderTab("slides")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 cursor-pointer transition-colors ${
+            builderTab === "slides"
+              ? "bg-[#EF7FA3] text-white"
+              : "text-[#7A3550] hover:bg-[#FFF1F3]"
+          }`}
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>اسلایدر بالای صفحه ({toPersianDigits(slides.length)})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setBuilderTab("sections")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 cursor-pointer transition-colors ${
+            builderTab === "sections"
+              ? "bg-[#EF7FA3] text-white"
+              : "text-[#7A3550] hover:bg-[#FFF1F3]"
+          }`}
+        >
+          <Layers className="h-4 w-4" />
+          <span>بخش‌های صفحه اصلی ({toPersianDigits(sections.length)})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setBuilderTab("pages")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 cursor-pointer transition-colors ${
+            builderTab === "pages"
+              ? "bg-[#EF7FA3] text-white"
+              : "text-[#7A3550] hover:bg-[#FFF1F3]"
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          <span>صفحات کمپین و نظرسنجی ({toPersianDigits(pages.length)})</span>
+        </button>
+      </div>
+
       {/* بخش ۱: مدیریت اسلایدر چنداسلایده صفحه اصلی */}
+      {builderTab === "slides" && (
       <div className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#FBDDE5] pb-4">
           <div className="flex items-center gap-2">
@@ -1307,8 +1351,10 @@ export default function HomeBuilderPanel({
           ))}
         </div>
       </div>
+      )}
 
       {/* بخش جدید: مدیریت صفحات اختصاصی (خبر، معرفی کانال، کمپین و نظرسنجی) */}
+      {builderTab === "pages" && (
       <div
         id="campaign-pages-builder"
         className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5"
@@ -1734,6 +1780,7 @@ export default function HomeBuilderPanel({
                       onClick={() => {
                         setSlideCtaLink(`/p/${p.slug}`);
                         setSlideOpenInNewTab(false);
+                        setBuilderTab("slides");
                         window.scrollTo({ top: 0, behavior: "smooth" });
                         showToast("لینک صفحه روی فرم اسلایدر قرار گرفت ⬆️");
                       }}
@@ -1789,8 +1836,10 @@ export default function HomeBuilderPanel({
           </div>
         )}
       </div>
+      )}
 
       {/* بخش ۲: چیدمان بخش‌های صفحه اصلی و پوسترها */}
+      {builderTab === "sections" && (
       <div
         id="home-sections-builder"
         className="rounded-[24px] bg-[#FFF9F9] p-6 shadow-narmi border border-[#FBDDE5] space-y-5"
@@ -1886,6 +1935,7 @@ export default function HomeBuilderPanel({
 
           {(secType === "products_newest" ||
             secType === "products_category" ||
+            secType === "blog_posts" ||
             secType === "reviews") && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {secType === "products_category" && (
@@ -2429,6 +2479,7 @@ export default function HomeBuilderPanel({
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 }

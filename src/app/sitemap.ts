@@ -21,6 +21,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/blog`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 0.85,
+    },
+    {
       url: `${baseUrl}/about`,
       lastModified: new Date(),
       changeFrequency: "monthly",
@@ -29,7 +35,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const [categories, products, campaignPages] = await Promise.all([
+    const [categories, products, campaignPages, blogPosts] = await Promise.all([
       prisma.category.findMany({ select: { slug: true } }),
       prisma.product.findMany({
         select: { slug: true, createdAt: true },
@@ -40,6 +46,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           where: { isActive: true },
           select: { slug: true, updatedAt: true },
           orderBy: { updatedAt: "desc" },
+        })
+        .catch(() => []),
+      prisma.blogPost
+        .findMany({
+          where: { isPublished: true },
+          select: { slug: true, updatedAt: true },
+          orderBy: { createdAt: "desc" },
         })
         .catch(() => []),
     ]);
@@ -65,7 +78,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     }));
 
-    return [...staticEntries, ...categoryEntries, ...productEntries, ...pageEntries];
+    const blogEntries: MetadataRoute.Sitemap = blogPosts.map((post) => ({
+      url: `${baseUrl}/blog/${encodeURIComponent(post.slug)}`,
+      lastModified: post.updatedAt,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    }));
+
+    return [
+      ...staticEntries,
+      ...categoryEntries,
+      ...productEntries,
+      ...pageEntries,
+      ...blogEntries,
+    ];
   } catch {
     return staticEntries;
   }

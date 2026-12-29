@@ -89,6 +89,26 @@ export interface HomeSectionConfig {
   showViewAll?: boolean;
 }
 
+export interface BlogPostItem {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  coverImage: string | null;
+  category: string;
+  readingTime: number;
+  authorName: string;
+  tags: string;
+  relatedProductIds: string;
+  isPublished: boolean;
+  isFeatured: boolean;
+  metaTitle: string | null;
+  metaDescription: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type HomeSectionType =
   | "categories"
   | "products_newest"
@@ -98,6 +118,7 @@ export type HomeSectionType =
   | "showcase_carousel"
   | "promo_banners"
   | "announcement_strip"
+  | "blog_posts"
   | "reviews"
   | "trust_bar";
 
@@ -120,6 +141,7 @@ export const HOME_SECTION_TYPE_LABELS: Record<string, string> = {
   products_category: "محصولات یک دسته‌بندی خاص",
   promo_banners: "پوستر / بنر تبلیغاتی (۱، ۲ یا ۳ تایی)",
   announcement_strip: "نوار اطلاع‌رسانی / پیام ویژه",
+  blog_posts: "مجله و مقالات سئو (راهنمای خرید و استایل)",
   reviews: "تجربه و نظرات مشتریان",
   trust_bar: "نوار اعتماد و ضمانت فروشگاه",
 };
@@ -297,11 +319,19 @@ export const DEFAULT_HOME_SECTIONS_SEED: Array<{
     isActive: true,
   },
   {
+    type: "blog_posts",
+    title: "مجله و راهنمای خرید نرمی‌شاپ",
+    subtitle: "نکات کاربردی انتخاب پارچه، سایزبندی و نگهداری لباس راحتی",
+    config: JSON.stringify({ limit: 3 }),
+    order: 4,
+    isActive: true,
+  },
+  {
     type: "reviews",
     title: "تجربه مشتریان نرمی‌شاپ 💕",
     subtitle: null,
     config: JSON.stringify({ limit: 6 }),
-    order: 4,
+    order: 5,
     isActive: true,
   },
   {
@@ -309,7 +339,7 @@ export const DEFAULT_HOME_SECTIONS_SEED: Array<{
     title: "چرا نرمی‌شاپ؟",
     subtitle: null,
     config: "{}",
-    order: 5,
+    order: 6,
     isActive: true,
   },
 ];

@@ -32,11 +32,14 @@ import {
   X,
   LayoutTemplate,
   Boxes,
+  BookOpen,
+  Copy,
 } from "lucide-react";
 import HomeBuilderPanel from "@/components/admin/HomeBuilderPanel";
 import AdminDashboard from "@/components/admin/AdminDashboard";
 import AdminOrdersPanel from "@/components/admin/AdminOrdersPanel";
 import AdminInventoryPanel from "@/components/admin/AdminInventoryPanel";
+import AdminBlogPanel from "@/components/admin/AdminBlogPanel";
 import {
   STORE_CONFIG,
   ProductItem,
@@ -85,6 +88,7 @@ export default function AdminPage() {
     | "inventory"
     | "products"
     | "home"
+    | "blog"
     | "coupons"
     | "reviews"
     | "users"
@@ -187,7 +191,6 @@ export default function AdminPage() {
     "لباس‌های راحتی و خواب دخترانه و زنانه با پارچه‌های پنبه‌ای لطیف، طراحی آزاد و رنگ‌های آرامش‌بخش برای روزهای زیبای شما در خانه."
   );
   const [heroImage, setHeroImage] = useState("/images/hero.jpg");
-  const [isUploadingHeroImg, setIsUploadingHeroImg] = useState(false);
 
   useEffect(() => {
     fetch("/api/admin-auth")
@@ -539,6 +542,15 @@ export default function AdminPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleDuplicateProduct = (prod: ProductItem) => {
+    handleStartEditProduct(prod);
+    setEditingProductId(null);
+    setNewTitle(`${prod.title} (مدل جدید)`);
+    setNewSlug("");
+    setNewMetaTitle("");
+    showToast("اطلاعات محصول کپی شد؛ عنوان و جزئیات جدید را ذخیره کنید ✨");
+  };
+
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) {
@@ -802,30 +814,7 @@ export default function AdminPage() {
     }
   };
 
-  // --- تنظیمات و بنر ---
-
-  const handleHeroImageUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsUploadingHeroImg(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (res.ok && data.url) {
-        setHeroImage(data.url);
-        showToast("تصویر بنر آپلود شد 📸");
-      } else {
-        showToast(data?.error || "خطا در آپلود تصویر بنر");
-      }
-    } finally {
-      setIsUploadingHeroImg(false);
-    }
-  };
-
+  // --- تنظیمات فروشگاه ---
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/settings", {
@@ -936,11 +925,51 @@ export default function AdminPage() {
       </header>
 
       <div
-        className={`mx-auto w-[96%] max-w-[1440px] py-8 grid grid-cols-1 gap-8 lg:grid-cols-12 ${
+        className={`mx-auto w-[96%] max-w-[1440px] py-6 lg:py-8 grid grid-cols-1 gap-6 lg:gap-8 lg:grid-cols-12 ${
           printingOrder ? "print:hidden" : ""
         }`}
       >
-        <aside className="lg:col-span-3">
+        {/* منوی سریع کشویی موبایل برای دسترسی راحت بدون اسکرول زیاد */}
+        <div className="lg:hidden overflow-x-auto pb-1">
+          <div className="flex items-center gap-2 min-w-max text-xs font-bold">
+            {(
+              [
+                { id: "dashboard", label: "داشبورد" },
+                {
+                  id: "orders",
+                  label: `سفارش‌ها (${toPersianDigits(orders.length)})`,
+                },
+                { id: "inventory", label: "انبار" },
+                {
+                  id: "products",
+                  label: `محصولات (${toPersianDigits(productList.length)})`,
+                },
+                { id: "home", label: "صفحه اصلی" },
+                { id: "blog", label: "مجله سئو" },
+                { id: "coupons", label: "تخفیف‌ها" },
+                { id: "reviews", label: "نظرات" },
+                { id: "users", label: "مشتریان" },
+                { id: "support", label: "پشتیبانی" },
+                { id: "settings", label: "تنظیمات" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`rounded-xl px-3.5 py-2 whitespace-nowrap cursor-pointer border transition-colors ${
+                  activeTab === item.id
+                    ? "bg-[#EF7FA3] text-white border-[#EF7FA3] shadow-xs"
+                    : "bg-[#FFF9F9] text-[#7A3550] border-[#FBDDE5]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <aside className="hidden lg:block lg:col-span-3">
           <nav className="rounded-[24px] bg-[#FFF9F9] p-4 shadow-narmi border border-[#FBDDE5] space-y-4 text-xs font-bold">
             <div className="space-y-1">
               <p className="px-3 text-[10px] font-bold text-[#75646B] uppercase">
@@ -1051,6 +1080,19 @@ export default function AdminPage() {
               >
                 <LayoutTemplate className="h-4 w-4 shrink-0" />
                 <span>چیدمان صفحه اصلی و صفحات</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("blog")}
+                className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 cursor-pointer transition-colors ${
+                  activeTab === "blog"
+                    ? "bg-[#EF7FA3] text-white"
+                    : "text-[#5A4A50] hover:bg-[#FFF1F3]"
+                }`}
+              >
+                <BookOpen className="h-4 w-4 shrink-0" />
+                <span>مجله و مقالات سئو</span>
               </button>
 
               <button
@@ -1214,6 +1256,11 @@ export default function AdminPage() {
               products={productList}
               showToast={showToast}
             />
+          )}
+
+          {/* مجله و مقالات سئو */}
+          {activeTab === "blog" && (
+            <AdminBlogPanel products={productList} showToast={showToast} />
           )}
 
           {/* محصولات و دسته‌بندی‌ها با زیرتب منظم */}
@@ -1802,28 +1849,64 @@ export default function AdminPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                        عنوان سئو گوگل / Meta Title (اختیاری - ۵۰ تا ۶۰ کاراکتر)
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[11px] font-bold text-[#7A3550]">
+                          عنوان سئو گوگل / Meta Title (۴۵ تا ۶۰ کاراکتر)
+                        </label>
+                        <span
+                          className={`text-[10px] font-bold ${
+                            (newMetaTitle || newTitle).trim().length > 60
+                              ? "text-amber-600"
+                              : "text-[#2E8B57]"
+                          }`}
+                        >
+                          {toPersianDigits((newMetaTitle || newTitle).trim().length)} / ۶۰
+                        </span>
+                      </div>
                       <input
                         type="text"
                         value={newMetaTitle}
                         onChange={(e) => setNewMetaTitle(e.target.value)}
-                        placeholder="مثلاً: خرید ست خواب نخی خرسی | نرمی‌شاپ"
+                        placeholder="بدون نوشتن | نرمی‌شاپ در انتها (خودکار اضافه می‌شود)"
                         className="w-full rounded-xl bg-white px-3.5 py-2 text-xs border border-[#FBDDE5]"
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold text-[#7A3550] mb-1">
-                        توضیحات متا / Meta Description (اختیاری - ۱۲۰ تا ۱۶۰ کاراکتر)
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[11px] font-bold text-[#7A3550]">
+                          توضیحات متا / Meta Description (۱۲۰ تا ۱۶۰ کاراکتر)
+                        </label>
+                        <span
+                          className={`text-[10px] font-bold ${
+                            newMetaDescription.trim().length > 160
+                              ? "text-amber-600"
+                              : "text-[#2E8B57]"
+                          }`}
+                        >
+                          {toPersianDigits(newMetaDescription.trim().length)} / ۱۵۵
+                        </span>
+                      </div>
                       <textarea
                         rows={2}
                         value={newMetaDescription}
                         onChange={(e) => setNewMetaDescription(e.target.value)}
-                        placeholder="توضیح جذاب برای نمایش در نتایج جستجوی گوگل..."
+                        placeholder="توضیح جذاب بدون ایموجی برای نمایش در نتایج جستجوی گوگل..."
                         className="w-full rounded-xl bg-white px-3.5 py-2 text-xs border border-[#FBDDE5]"
                       />
+                    </div>
+                    <div className="sm:col-span-2 rounded-xl bg-white p-3 border border-[#FBDDE5] space-y-0.5">
+                      <span className="text-[10px] font-bold text-[#75646B]">
+                        پیش‌نمایش تقریبی در گوگل:
+                      </span>
+                      <p className="text-[11px] text-[#2E8B57] truncate" dir="ltr">
+                        https://narmishop.ir/product/{newSlug.trim() || "product-slug"}
+                      </p>
+                      <p className="text-xs font-bold text-blue-700 truncate">
+                        {(newMetaTitle || newTitle || "عنوان محصول").trim()} | نرمی شاپ
+                      </p>
+                      <p className="text-[11px] text-[#5A4A50] line-clamp-2">
+                        {(newMetaDescription || newDescription || "توضیحات سئو محصول...").trim()}
+                      </p>
                     </div>
                   </div>
                 </details>
@@ -2014,7 +2097,16 @@ export default function AdminPage() {
                             <div className="flex items-center gap-3">
                               <button
                                 type="button"
+                                onClick={() => handleDuplicateProduct(prod)}
+                                title="کپی و ساخت محصول مشابه"
+                                className="text-[#7A3550] hover:text-[#EF7FA3] cursor-pointer"
+                              >
+                                <Copy className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => handleStartEditProduct(prod)}
+                                title="ویرایش"
                                 className="text-blue-600 cursor-pointer"
                               >
                                 <Pencil className="h-4 w-4" />
@@ -2022,6 +2114,7 @@ export default function AdminPage() {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteProduct(prod.id)}
+                                title="حذف"
                                 className="text-rose-500 cursor-pointer"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -2789,66 +2882,21 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="border-t border-[#FBDDE5] pt-5 space-y-4">
-                <h3 className="text-base font-bold text-[#7A3550]">
-                  مدیریت بنر صفحه اصلی (Hero Banner)
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <label className="block font-bold mb-1">
-                      برچسب بالای عنوان
-                    </label>
-                    <input
-                      type="text"
-                      value={heroBadge}
-                      onChange={(e) => setHeroBadge(e.target.value)}
-                      className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold mb-1">عنوان اصلی بنر</label>
-                    <input
-                      type="text"
-                      value={heroTitle}
-                      onChange={(e) => setHeroTitle(e.target.value)}
-                      className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5]"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="block font-bold mb-1">
-                      متن توضیحات بنر
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={heroSubtitle}
-                      onChange={(e) => setHeroSubtitle(e.target.value)}
-                      className="w-full rounded-xl bg-[#FFF1F3] px-3.5 py-2.5 border border-[#FBDDE5]"
-                    />
-                  </div>
-                  <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
-                    {heroImage && (
-                      <img
-                        src={heroImage}
-                        alt="بنر اصلی"
-                        className="h-16 w-28 rounded-xl object-cover border border-[#FBDDE5]"
-                      />
-                    )}
-                    <label className="inline-flex items-center gap-2 rounded-xl bg-[#FBDDE5] px-4 py-2.5 font-bold text-[#7A3550] cursor-pointer">
-                      <Upload className="h-4 w-4" />
-                      <span>
-                        {isUploadingHeroImg
-                          ? "در حال آپلود..."
-                          : "تغییر تصویر بنر اصلی"}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleHeroImageUpload}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </div>
+              <div className="rounded-2xl bg-[#FFF1F3]/70 p-4 border border-[#FBDDE5] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <p className="text-[#5A4A50]">
+                  مدیریت بنرها، اسلایدر اول صفحه و بخش‌های صفحه اصلی اکنون در تب{" "}
+                  <strong className="text-[#7A3550]">
+                    «چیدمان صفحه اصلی و صفحات»
+                  </strong>{" "}
+                  انجام می‌شود.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("home")}
+                  className="rounded-xl bg-[#FBDDE5] px-4 py-2 font-bold text-[#7A3550] cursor-pointer"
+                >
+                  رفتن به چیدمان صفحه اصلی
+                </button>
               </div>
 
               <button
@@ -2856,7 +2904,7 @@ export default function AdminPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#EF7FA3] px-6 py-3 text-sm font-bold text-white cursor-pointer"
               >
                 <Save className="h-4 w-4" />
-                <span>ذخیره تنظیمات و بنر</span>
+                <span>ذخیره تنظیمات فروشگاه</span>
               </button>
             </form>
           )}

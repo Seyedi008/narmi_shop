@@ -265,3 +265,23 @@ model WishlistItem {
 
   @@unique([userId, productId])
 }
+
+model BlogPost {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  title             String
+  excerpt           String
+  content           String
+  coverImage        String?
+  category          String   @default("راهنمای خرید")
+  readingTime       Int      @default(4)
+  authorName        String   @default("تحریریه نرمی‌شاپ")
+  tags              String   @default("[]")
+  relatedProductIds String   @default("[]")
+  isPublished       Boolean  @default(true)
+  isFeatured        Boolean  @default(false)
+  metaTitle         String?
+  metaDescription   String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}

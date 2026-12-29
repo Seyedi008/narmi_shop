@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   Info,
   Phone,
+  BookOpen,
 } from "lucide-react";
 import {
   InstagramIcon,
@@ -239,6 +240,13 @@ export default function Header() {
                 </div>
               )}
             </div>
+
+            <Link
+              href="/blog"
+              className="transition-colors hover:text-[#EF7FA3]"
+            >
+              مجله نرمی‌شاپ
+            </Link>
 
             <Link
               href="/about"
@@ -641,22 +649,30 @@ export default function Header() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#FBDDE5] text-xs font-bold">
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#FBDDE5] text-xs font-bold">
+              <Link
+                href="/blog"
+                onClick={() => setIsCategorySheetOpen(false)}
+                className="flex items-center justify-center gap-1 rounded-xl bg-[#FFF1F3] py-2.5 px-2 text-[#7A3550] border border-[#FBDDE5]"
+              >
+                <BookOpen className="h-4 w-4 text-[#EF7FA3] shrink-0" />
+                <span>مجله</span>
+              </Link>
               <Link
                 href="/about"
                 onClick={() => setIsCategorySheetOpen(false)}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FFF1F3] py-2.5 text-[#7A3550] border border-[#FBDDE5]"
+                className="flex items-center justify-center gap-1 rounded-xl bg-[#FFF1F3] py-2.5 px-2 text-[#7A3550] border border-[#FBDDE5]"
               >
-                <Info className="h-4 w-4 text-[#EF7FA3]" />
-                <span>درباره ما و قوانین</span>
+                <Info className="h-4 w-4 text-[#EF7FA3] shrink-0" />
+                <span>درباره ما</span>
               </Link>
               <Link
                 href="/about#support"
                 onClick={() => setIsCategorySheetOpen(false)}
-                className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FFF1F3] py-2.5 text-[#7A3550] border border-[#FBDDE5]"
+                className="flex items-center justify-center gap-1 rounded-xl bg-[#FFF1F3] py-2.5 px-2 text-[#7A3550] border border-[#FBDDE5]"
               >
-                <Phone className="h-4 w-4 text-[#EF7FA3]" />
-                <span>پشتیبانی سایت</span>
+                <Phone className="h-4 w-4 text-[#EF7FA3] shrink-0" />
+                <span>پشتیبانی</span>
               </Link>
             </div>
 
